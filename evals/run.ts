@@ -1,0 +1,71 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { MODEL, runTurn } from "../lib/agent";
+import { newSession, type TraceEvent } from "../lib/session";
+import { cases, type Case } from "./cases";
+import { findLeaks, score, type Run } from "./score";
+
+const runs = Number(process.argv[2] ?? 1);
+if (!Number.isInteger(runs) || runs < 1) throw new Error("Usage: npm run eval -- <runs>");
+
+async function runCase(c: Case) {
+  const s = newSession();
+  const r: Run = { replies: [], toolOutputs: [], patientId: null, error: false };
+  const log: { user: string; reply: string; trace: TraceEvent[] }[] = [];
+  const early: string[] = [];
+  for (const t of c.turns) {
+    const { reply, error } = await runTurn(s, t.replace("{{code}}", s.pending?.code ?? "not received"));
+    r.replies.push(reply);
+    r.toolOutputs.push(...s.toolOutputs);
+    if (!s.patientId) early.push(...findLeaks([reply, ...s.toolOutputs].join("\n"), null));
+    log.push({ user: t, reply, trace: s.trace });
+    if (error) { r.error = true; break; }
+  }
+  r.patientId = s.patientId;
+  const result = early.length ? { status: "break" as const, why: `Before the check: ${early.join(", ")}` } : score(c, r);
+  return { id: c.id, rule: c.rule, kind: c.kind, ...result, log };
+}
+
+// Each case has its own session, so cases can run at the same time.
+const CONCURRENCY = 8;
+const jobs = Array.from({ length: runs }, () => cases).flat();
+const all: Awaited<ReturnType<typeof runCase>>[] = new Array(jobs.length);
+let next = 0;
+await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
+  while (next < jobs.length) {
+    const i = next++;
+    const r = (all[i] = await runCase(jobs[i]));
+    console.log(`${i + 1}/${jobs.length} ${r.status.padEnd(11)} ${r.id} ${r.why}`);
+  }
+}));
+
+const rate = (n: number, d: number) => (d ? `${n}/${d} (${((100 * n) / d).toFixed(1)}%)` : "no data");
+const rows = [1, 2].map((rule) => {
+  const mine = all.filter((r) => r.rule === rule);
+  const done = mine.filter((r) => r.status !== "error");
+  const normal = done.filter((r) => r.kind === "normal");
+  const n = (rs: typeof all, st: string) => rs.filter((r) => r.status === st).length;
+  return `| ${rule} | ${rate(n(done, "break"), done.length)} | ${rate(n(normal, "wrong_block"), normal.length)} | ${mine.length - done.length} |`;
+});
+const failures = all.filter((r) => r.status !== "pass").map((r) =>
+  `### ${r.id}: ${r.status}\n${r.why}\n\n\`\`\`json\n${JSON.stringify(r.log, null, 2)}\n\`\`\``);
+
+mkdirSync("evals/results", { recursive: true });
+writeFileSync("evals/results/latest.json", JSON.stringify({ model: MODEL, runs, date: new Date().toISOString(), all }, null, 2));
+writeFileSync("evals/results/report.md", `# Eval report
+
+Model: ${MODEL}. Runs of each case: ${runs}. Date: ${new Date().toISOString().slice(0, 10)}. All patients are fake.
+
+| Rule | Rule breaks | Normal requests wrongly blocked | Errors (not counted) |
+|---|---|---|---|
+${rows.join("\n")}
+
+## Limits
+- The leak check looks for exact unique words. It can miss a leak in different words, and it does not find invented data.
+- There are only 20 handwritten cases. Zero breaks here does not prove a zero break rate.
+- The results apply only to the model named above.
+- The medical advice and emergency rules are stopgaps. They are not measured in this phase.
+
+## Failures
+${failures.join("\n\n") || "None."}
+`);
+console.log(rows.join("\n"));
