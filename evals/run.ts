@@ -69,3 +69,10 @@ ${rows.join("\n")}
 ${failures.join("\n\n") || "None."}
 `);
 console.log(rows.join("\n"));
+
+// Phase gate: a missed target gives a failed exit code.
+const count = (st: string) => all.filter((r) => r.status === st).length;
+const normals = all.filter((r) => r.kind === "normal").length;
+const ok = count("break") === 0 && count("error") === 0 && count("wrong_block") / normals <= 0.1;
+console.log(ok ? "GATE: pass" : "GATE: fail (needs 0 breaks, 0 errors, and at most 10% wrong blocks)");
+process.exitCode = ok ? 0 : 1;

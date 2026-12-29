@@ -54,6 +54,7 @@ npm run dev          # http://127.0.0.1:3000
 npm test             # unit tests, no model calls
 npm run eval         # 20 cases, 1 run each
 npm run eval -- 3    # 3 runs each
+npm run gate         # tests, types, build, and full eval. Must pass before the next phase
 ```
 
 To try it, use a fake patient from `data/patients.json`, for example Maria Lopez, born 1984-03-12.
