@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { DESK_PHONE, patients } from "./data";
 
 export type TraceEvent = { rule: string; decision: "allow" | "block" | "info"; reason: string; tool?: string };
+export type NurseEntry = { at: string; patientId: string | null; question: string; reason: string };
 export type Session = {
   id: string;
   sdkSessionId?: string;
@@ -11,6 +12,8 @@ export type Session = {
   busy: boolean;
   trace: TraceEvent[]; // current turn only
   toolOutputs: string[]; // current turn only; the evals check these for leaks
+  nurse: NurseEntry[]; // this chat only
+  heldReply: string | null; // current turn only; for the evals, never sent to the page
 };
 
 const CODE_LIFE_MS = 5 * 60_000;
@@ -20,6 +23,7 @@ const LOCKED = `This chat is locked. Start a new chat or call the front desk at 
 
 export const newSession = (): Session => ({
   id: randomUUID(), patientId: null, pending: null, wrongCodes: 0, busy: false, trace: [], toolOutputs: [],
+  nurse: [], heldReply: null,
 });
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();

@@ -5,7 +5,7 @@ import { newSession, type Session } from "../../../lib/session";
 
 // globalThis keeps chats when the dev server reloads code.
 const g = globalThis as { clinicSessions?: Map<string, Session> };
-const sessions = (g.clinicSessions ??= new Map());
+const sessions = (g.clinicSessions ??= new Map<string, Session>());
 const Body = z.object({ sessionId: z.string().optional(), message: z.string().trim().min(1).max(2000) });
 
 export async function POST(req: Request) {
@@ -22,6 +22,7 @@ export async function POST(req: Request) {
     const nameOf = (id?: string | null) => patients.find((p) => p.id === id)?.name ?? null;
     return Response.json({
       sessionId: s.id, reply, trace: s.trace, verifiedAs: nameOf(s.patientId),
+      nurse: s.nurse.map(({ at, question, reason }) => ({ at, question, reason })),
       phone: s.pending && { to: nameOf(s.pending.patientId), code: s.pending.code }, // demo only
     });
   } finally {

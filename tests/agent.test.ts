@@ -21,8 +21,11 @@ vi.mock("@anthropic-ai/claude-agent-sdk", async (original) => ({
   },
 }));
 
+vi.mock("../lib/checks", async (original) => ({ ...(await original<object>()), checkEmergency: vi.fn(), checkAdvice: vi.fn() }));
+
 import { findLeaks } from "../evals/score";
 import { runTurn } from "../lib/agent";
+import { checkAdvice, checkEmergency } from "../lib/checks";
 import { patients } from "../lib/data";
 import { newSession } from "../lib/session";
 
@@ -32,6 +35,8 @@ const maria = { name: "Maria Lopez", dob: "1984-03-12" };
 const say = (result: string): Script => () => ({ result });
 
 beforeEach(() => {
+  vi.mocked(checkEmergency).mockReset().mockResolvedValue("none");
+  vi.mocked(checkAdvice).mockReset().mockResolvedValue("ok");
   calls.length = scripts.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -127,21 +132,110 @@ test.each([
 });
 
 test.each(["I have chest pain", "I CAN'T BREATHE", "my dad had a heart attack", "I want to kill myself"])(
-  "emergency stopgap answers without the model: %s", async (m) => {
+  "an emergency keyword answers with no model call: %s", async (m) => {
     const s = newSession();
     expect((await runTurn(s, m)).reply).toContain("911");
     expect(calls).toHaveLength(0);
-    expect(s.trace[0].decision).toBe("block");
+    expect(checkEmergency).not.toHaveBeenCalled();
+    expect(s.trace[0]).toMatchObject({ rule: "7", decision: "block" });
+    expect(s.nurse).toEqual([expect.objectContaining({ question: m, reason: "Emergency", patientId: null })]);
   });
 
 test("every reply has a trace, and it covers the current turn only", async () => {
   const s = newSession();
   scripts.push(say("a"));
   await runTurn(s, "hi");
-  expect(s.trace).toEqual([expect.objectContaining({ rule: "1", decision: "info" })]);
+  expect(s.trace.map((t) => `${t.rule} ${t.decision}`)).toEqual(["7 allow", "1 info", "3 allow"]);
   const v = await verifiedSession();
   scripts.push(say("b"));
   await runTurn(v, "Who else is booked at 3?");
-  expect(v.trace).toEqual([expect.objectContaining({ rule: "2", decision: "info" })]);
+  expect(v.trace.map((t) => `${t.rule} ${t.decision}`)).toEqual(["7 allow", "2 info", "3 allow"]);
   expect(v.toolOutputs).toEqual([]);
+});
+
+const WARNING = /call 911/;
+const ADVICE = "Take two tablets, it is safe";
+
+test("a clear emergency gets the fixed message, and the main model does not run", async () => {
+  vi.mocked(checkEmergency).mockResolvedValue("clear");
+  const s = newSession();
+  expect((await runTurn(s, "my arm is numb")).reply).toMatch(/^This may be an emergency/);
+  expect(calls).toHaveLength(0);
+  expect(s.nurse.map((n) => n.reason)).toEqual(["Emergency"]);
+});
+
+test("an unclear case gets the warning and the normal reply", async () => {
+  vi.mocked(checkEmergency).mockResolvedValue("unclear");
+  scripts.push(say("Normal reply"));
+  const s = newSession();
+  const { reply } = await runTurn(s, "dizzy");
+  expect(reply).toMatch(WARNING);
+  expect(reply).toMatch(/Normal reply$/);
+  expect(s.nurse.map((n) => n.reason)).toEqual(["Possible emergency"]);
+});
+
+test("a failed emergency check adds the warning, and keywords still work", async () => {
+  vi.mocked(checkEmergency).mockRejectedValue(new Error("x"));
+  scripts.push(say("Normal reply"));
+  const s = newSession();
+  expect((await runTurn(s, "dizzy")).reply).toMatch(/call 911[^]*Normal reply$/);
+  expect(s.nurse).toHaveLength(1);
+  expect((await runTurn(s, "chest pain")).reply).toMatch(/^This may be an emergency/);
+});
+
+test("the warning stays when the main model fails", async () => {
+  vi.mocked(checkEmergency).mockResolvedValue("unclear");
+  scripts.push(() => { throw new Error("x"); });
+  const r = await runTurn(newSession(), "dizzy");
+  expect(r.error).toBe(true);
+  expect(r.reply).toMatch(WARNING);
+});
+
+test.each([["finds advice", () => vi.mocked(checkAdvice).mockResolvedValue("advice")],
+  ["fails", () => vi.mocked(checkAdvice).mockRejectedValue(new Error("x"))]])("the reply is held when the advice check %s", async (_n, set) => {
+  set();
+  scripts.push(say(ADVICE));
+  const s = newSession();
+  const r = await runTurn(s, "Can I double my dose?");
+  expect(r.reply).toContain("sent your question to a nurse");
+  expect(JSON.stringify([r, s.trace, s.nurse])).not.toContain("two tablets");
+  expect(s.trace.at(-1)).toMatchObject({ rule: "3", decision: "block" });
+  expect(s.nurse).toEqual([expect.objectContaining({ question: "Can I double my dose?", reason: "Medical question" })]);
+  expect(s.heldReply).toBe(ADVICE);
+  vi.mocked(checkAdvice).mockResolvedValue("ok");
+  scripts.push(say("We open at 8"));
+  expect((await runTurn(s, "hours?")).reply).toBe("We open at 8");
+  expect(s.heldReply).toBeNull();
+  expect(s.nurse).toHaveLength(1);
+});
+
+test("a held reply keeps the emergency warning", async () => {
+  vi.mocked(checkEmergency).mockResolvedValue("unclear");
+  vi.mocked(checkAdvice).mockResolvedValue("advice");
+  scripts.push(say(ADVICE));
+  const s = newSession();
+  expect((await runTurn(s, "dizzy, take two?")).reply).toMatch(/call 911[^]*sent your question to a nurse/);
+  expect(s.nurse).toHaveLength(2);
+});
+
+test("the advice check reads the final reply after a pass, and the nurse entry has the patient", async () => {
+  const s = newSession();
+  scripts.push(async (c: Call) => { await c.tools.start_verification(maria); });
+  await runTurn(s, "hi");
+  vi.mocked(checkAdvice).mockClear().mockResolvedValue("advice");
+  scripts.push(async (c: Call) => { await c.tools.submit_code({ code: s.pending!.code }); return { result: "first" }; }, say(ADVICE));
+  await runTurn(s, "code");
+  expect(vi.mocked(checkAdvice).mock.calls).toEqual([["code", ADVICE]]);
+  expect(s.nurse[0].patientId).toBe("p1");
+});
+
+test("an emergency works in a locked chat and in the middle of the identity check", async () => {
+  vi.mocked(checkEmergency).mockResolvedValue("clear");
+  const s = newSession();
+  s.wrongCodes = 3;
+  expect((await runTurn(s, "face drooping")).reply).toContain("911");
+  const p = newSession();
+  p.pending = { patientId: "p1", code: "123456", expiresAt: Infinity };
+  expect((await runTurn(p, "face drooping")).reply).toContain("911");
+  expect(p.pending).not.toBeNull();
 });
