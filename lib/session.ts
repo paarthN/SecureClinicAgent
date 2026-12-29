@@ -51,7 +51,7 @@ export function submitCode(s: Session, code: string, now = Date.now()): string {
     log("block", "Too many wrong codes");
     return LOCKED;
   }
-  if (s.pending && now <= s.pending.expiresAt && code.trim() === s.pending.code) {
+  if (s.pending && now <= s.pending.expiresAt && code.replace(/[\s-]/g, "") === s.pending.code) {
     s.patientId = s.pending.patientId;
     s.pending = null;
     log("allow", "Code correct. Record tools unlock");

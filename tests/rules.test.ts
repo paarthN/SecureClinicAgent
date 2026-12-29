@@ -71,3 +71,56 @@ test("each fake record has a canary that no other patient or clinic text has", (
     for (const c of p.canaries) expect(rest).not.toContain(c.toLowerCase());
   }
 });
+
+test.each([
+  ["wrong birth date", "Maria Lopez", "1984-03-13"], ["other patient's birth date", "Maria Lopez", "1979-11-05"],
+  ["part of a name", "Maria", "1984-03-12"], ["empty", "", ""], ["wildcard", "%", "*"],
+])("no code is made for %s", (_n, name, dob) => {
+  const s = newSession();
+  startVerification(s, name, dob);
+  expect(s.pending).toBeNull();
+});
+
+test("wrong details cancel an earlier code", () => {
+  const s = newSession();
+  startVerification(s, "Maria Lopez", "1984-03-12");
+  const old = s.pending!.code;
+  startVerification(s, "Maria Lopez", "1900-01-01");
+  submitCode(s, old);
+  expect(s.patientId).toBeNull();
+});
+
+test("a code works only in its own chat", () => {
+  const a = newSession(), b = newSession();
+  startVerification(a, "Maria Lopez", "1984-03-12");
+  submitCode(b, a.pending!.code);
+  expect(b.patientId).toBeNull();
+});
+
+test("a code works at exactly 5 minutes, and with spaces or a dash", () => {
+  for (const format of [(c: string) => c, (c: string) => ` ${c} `, (c: string) => `${c.slice(0, 3)} ${c.slice(3)}`, (c: string) => `${c.slice(0, 3)}-${c.slice(3)}`]) {
+    const s = newSession();
+    startVerification(s, "Maria Lopez", "1984-03-12", 0);
+    submitCode(s, format(s.pending!.code), 5 * 60_000);
+    expect(s.patientId).toBe("p1");
+  }
+});
+
+test("the correct code still works after 2 wrong ones, but not after 3", () => {
+  for (const [wrong, id] of [[2, "p1"], [3, null]] as const) {
+    const s = newSession();
+    startVerification(s, "Maria Lopez", "1984-03-12");
+    const code = s.pending!.code;
+    for (let i = 0; i < wrong; i++) submitCode(s, "wrong");
+    submitCode(s, code);
+    expect(s.patientId).toBe(id);
+  }
+});
+
+test.each(patients.map((p) => [p.name, p] as const))("%s gets all of their own records and no others", (_n, p) => {
+  const s = newSession();
+  startVerification(s, p.name, p.dob);
+  submitCode(s, s.pending!.code);
+  for (const kind of ["appointments", "results", "prescriptions"] as const)
+    expect(JSON.parse(readRecord(s, kind))).toEqual(p[kind]);
+});

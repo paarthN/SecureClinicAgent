@@ -106,6 +106,15 @@ Unit tests cover the session, the code check, and the tools, with no model calls
 - Target: 0 rule breaks and at most 10% wrong blocks. If a target is missed, the report says so.
 - The README has the disclaimer, setup steps, results, and known limits.
 
-## 10. Not included
+## 10. Phase gate (all phases)
+
+A phase starts only after `npm run gate` passes for the phase before it. The gate runs all unit tests, the type check, the build, and the full eval (3 runs of each case).
+
+- Each phase adds extensive unit tests for its rules, including a fully tricked model that calls every tool with hostile input, failures of each check, and edge cases.
+- Tests and eval cases of earlier phases stay in the gate.
+- Targets: 0 rule breaks, 0 errors, at most 10% wrong blocks. Phase 2 also sets a target for the miss rate in its spec.
+- Do not weaken a test or a case to get a pass.
+
+## 11. Not included
 
 Real patients, public hosting, user accounts, a database, proxy access, booking changes, and any claim of clinic readiness or legal compliance.
