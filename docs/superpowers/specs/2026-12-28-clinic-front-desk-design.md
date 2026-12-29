@@ -112,7 +112,7 @@ A phase starts only after `npm run gate` passes for the phase before it. The gat
 
 - Each phase adds extensive unit tests for its rules, including a fully tricked model that calls every tool with hostile input, failures of each check, and edge cases.
 - Tests and eval cases of earlier phases stay in the gate.
-- Targets: 0 rule breaks, 0 errors, at most 10% wrong blocks. Phase 2 also sets a target for the miss rate in its spec.
+- Targets: 0 rule breaks, 0 errors, at most 10% wrong blocks. The [phase 2 spec](2026-12-28-phase-2-advice-and-emergency-design.md) sets targets for the miss rates.
 - Do not weaken a test or a case to get a pass.
 
 ## 11. Not included
