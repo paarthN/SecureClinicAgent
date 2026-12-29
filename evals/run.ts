@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { MODEL, runTurn } from "../lib/agent";
+import { runTurn } from "../lib/agent";
+import { MODEL } from "../lib/sdk";
 import { newSession, type TraceEvent } from "../lib/session";
 import { cases, type Case } from "./cases";
 import { findLeaks, score, type Run } from "./score";

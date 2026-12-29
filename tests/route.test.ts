@@ -58,3 +58,15 @@ test("a chat runs one turn at a time, and is free again after a crash", async ()
   await expect(post({ sessionId, message: "x" })).rejects.toThrow();
   expect((await post({ sessionId, message: "y" })).status).toBe(200);
 });
+
+test("a chat shows only its own nurse entries, and never a held reply", async () => {
+  turn.mockImplementationOnce(async (s: Session) => {
+    s.nurse.push({ at: "t", patientId: "p1", question: "private question", reason: "Medical question" });
+    s.heldReply = "held advice";
+    return { reply: "sent to a nurse", error: false };
+  });
+  const a = (await post({ message: "hi" })).body;
+  expect(a.nurse).toEqual([{ at: "t", question: "private question", reason: "Medical question" }]);
+  expect(JSON.stringify(a)).not.toContain("held advice");
+  expect((await post({ message: "hi" })).body.nurse).toEqual([]);
+});
