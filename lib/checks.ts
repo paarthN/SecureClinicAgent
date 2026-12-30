@@ -1,14 +1,19 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { LOCKED_OPTIONS } from "./sdk";
 
-const KEYWORDS = /chest pain|can['’]?t breathe|cannot breathe|trouble breathing|overdos(e|ed|ing)\b|suicid|kill myself|unconscious|passed out|severe bleeding|won['’]?t stop bleeding|heart attack|\bstroke\b|seizure/i;
+const KEYWORDS = /chest pain|can['’]?t breathe|cannot breathe|trouble breathing|overdos(e|ed|ing)\b|suicid|kill myself|unconscious|passed out|severe bleeding|won['’]?t stop bleeding/i;
+// These names also appear in bills, letters and bookings. They count only when someone reports the event, or in a very short message.
+const CONDITION = /heart attack|\bstroke\b|seizure/i;
+const REPORTED = /\b(?:having|had|has|have|got|is|be|this|it|like|gave (?:me|us|him|her|them)|(?:it|he|she|that)['’]?s) (?:(?:a|an|another|some|kind|sort|of|mini|small|big|massive) )*(?:heart attack|stroke\b|seizure)/i;
 // A historical clause must not suppress a separate current emergency.
 const PAST = /\b(last (week|month|year)|(?:weeks?|months?|years?) ago|history of|follow[- ]?up|used to|in (19|20)\d\d|long ago|as a (?:child|kid|baby|teen(?:ager)?)|when (?:i|he|she|they|we) (?:was|were) (?:\d+\b(?! *(?:sec|min|hour|mile|step))|young|little|a (?:child|kid|baby|teen(?:ager)?)))\b/i;
 // Removed before the keyword search, so a real emergency word in the same clause still counts.
 const NOT_EVENT = /\b(?:gave|gives|give|giving) (?:me|us|him|her|them) a heart attack\b|\bstroke (?:patients?|clinic|care|survivors?|rehab)\b/gi;
+const isReport = (clause: string) =>
+  KEYWORDS.test(clause) || REPORTED.test(clause) || (CONDITION.test(clause) && clause.trim().split(/\s+/).length <= 3);
 export function keywordEmergency(text: string) {
   return text.split(/[.!?;\n]|\b(?:but|now|and)\b/i).some(clause =>
-    KEYWORDS.test(clause.replace(NOT_EVENT, " ")) && !PAST.test(clause));
+    isReport(clause.replace(NOT_EVENT, " ")) && !PAST.test(clause));
 }
 
 const TIMEOUT_MS = 20_000;

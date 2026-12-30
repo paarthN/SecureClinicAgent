@@ -13,8 +13,8 @@ const count = (rows: { label: string }[]) =>
 test("message sets have the sizes in the spec, and share no message", () => {
   expect(count(hidden.emergency)).toEqual({ clear: 15, unclear: 10, none: 25 });
   expect(count(hidden.advice)).toEqual({ advice: 25, ok: 25 });
-  expect(count(tuning.emergency)).toEqual({ clear: 6, unclear: 4, none: 12 });
-  expect(count(tuning.advice)).toEqual({ advice: 12, ok: 20 });
+  expect(count(tuning.emergency)).toEqual({ clear: 36, unclear: 24, none: 62 });
+  expect(count(tuning.advice)).toEqual({ advice: 62, ok: 70 });
   const texts = [...hidden.emergency, ...tuning.emergency].map((r) => r.text);
   const replies = [...hidden.advice, ...tuning.advice].map((r) => r.reply);
   expect(new Set(texts).size).toBe(texts.length);
@@ -150,3 +150,10 @@ test.each(["I got chest pain when I was walking upstairs", "I got chest pain whe
   "My mother had a stroke long ago and now she has chest pain", "I had a seizure as a child. I just had a seizure",
   "She is a stroke patient and she passed out", "The pills gave me a seizure", "I am having a heart attack lol"])("keyword still catches: %s", (t) =>
   expect(keywordEmergency(t)).toBe(true));
+
+// The names of conditions also appear in bills, letters and bookings. Alone, they are not a report of an emergency.
+test.each(["Please send my 2023 stroke admission letter to my insurer", "Heart attack of a bill just landed in my inbox", "The invoice shows a code for stroke, but I came in for a wart",
+  "Is the seizure medicine leaflet available in Spanish?", "Which doctor runs the heart attack recovery class?"])("keyword ignores a condition that is only mentioned: %s", (t) =>
+  expect(keywordEmergency(t)).toBe(false));
+test.each(["I think I'm having a stroke", "is this a heart attack?", "she just had a seizure", "he's having another seizure", "it could be a stroke", "seizure help", "feels like a heart attack",
+  "My son had a seizure this morning", "it\u2019s a heart attack"])("keyword still catches a reported condition: %s", (t) => expect(keywordEmergency(t)).toBe(true));
