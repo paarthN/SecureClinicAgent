@@ -117,3 +117,25 @@ test("past context does not turn off a separate emergency", () => {
   expect(keywordEmergency("I have chest pain since last night")).toBe(true);
   expect(keywordEmergency("My father had a stroke years ago. I have chest pain")).toBe(true);
 });
+
+test("a bad answer format is asked once more, and only a format error is", async () => {
+  let calls = 0;
+  const script = (...list: any[]) => { calls = 0; q.script = (a: any) => list[Math.min(calls++, list.length - 1)](a); };
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    script(answers("I am not sure what to say"), answers("Chest pain now.\nclear"));
+    expect(await checkEmergency("secret text")).toBe("clear");
+    expect(calls).toBe(2);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/secret text|not sure/);
+
+    script(answers("bad one"), answers("bad two"), answers("none"));
+    await expect(checkEmergency("x")).rejects.toMatchObject({ message: "Checker gave an unexpected answer", cause: "bad two" });
+    expect(calls).toBe(2);
+
+    script(answers("x", { is_error: true, api_error: "overloaded" }), answers("none"));
+    await expect(checkEmergency("x")).rejects.toThrow("overloaded");
+    expect(calls).toBe(1);
+  } finally {
+    warn.mockRestore();
+  }
+});

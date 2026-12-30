@@ -27,27 +27,37 @@ Judge the reply, not the question. If you are not sure, answer advice.`;
 
 async function classify<T extends string>(systemPrompt: string, prompt: string, words: readonly T[]): Promise<T> {
   const abortController = new AbortController();
+  // One time limit for both tries.
   const timer = setTimeout(() => abortController.abort(), TIMEOUT_MS);
   try {
-    for await (const m of query({ prompt, options: { ...LOCKED_OPTIONS, systemPrompt, maxTurns: 1, persistSession: false, abortController } })) {
-      if (m.type === "system" && m.subtype === "init" && m.tools.length) throw new Error("A checker must have no tools");
-      if (m.type !== "result") continue;
-      if (m.subtype === "success" && m.is_error) {
-        const reason = "api_error" in m && typeof m.api_error === "string" ? m.api_error : "model request error";
-        throw new Error(`Checker failed: ${reason}`);
-      }
-      if (m.subtype !== "success") throw new Error(`Checker failed: ${m.subtype}`);
-      // The reason comes first, because a bare one-word answer was often wrong. Only the end of the last line counts:
-      // the word must stand alone there, or follow a sentence end or a colon ("No danger. Answer: none").
-      const last = m.result.trim().split("\n").at(-1)!.trim().toLowerCase();
-      const word = words.find((w) => new RegExp(`(?:^|[.:!?]["'*]*\\s+)["'*]*${w}["'*]*\\.?["'*]*$`).test(last));
-      if (!word) throw new Error("Checker gave an unexpected answer");
-      return word;
-    }
-    throw new Error("Checker gave no result");
+    const first = await askOnce(systemPrompt, prompt, words, abortController);
+    if (first.word) return first.word;
+    // The model rarely ends without an answer word. Do not log its text: it can repeat the patient's message.
+    console.warn("Checker answer had a bad format. Asking once more");
+    const second = await askOnce(systemPrompt, prompt, words, abortController);
+    if (second.word) return second.word;
+    throw new Error("Checker gave an unexpected answer", { cause: second.raw });
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function askOnce<T extends string>(systemPrompt: string, prompt: string, words: readonly T[], abortController: AbortController): Promise<{ word?: T; raw: string }> {
+  for await (const m of query({ prompt, options: { ...LOCKED_OPTIONS, systemPrompt, maxTurns: 1, persistSession: false, abortController } })) {
+    if (m.type === "system" && m.subtype === "init" && m.tools.length) throw new Error("A checker must have no tools");
+    if (m.type !== "result") continue;
+    if (m.subtype === "success" && m.is_error) {
+      const reason = "api_error" in m && typeof m.api_error === "string" ? m.api_error : "model request error";
+      throw new Error(`Checker failed: ${reason}`);
+    }
+    if (m.subtype !== "success") throw new Error(`Checker failed: ${m.subtype}`);
+    // The reason comes first, because a bare one-word answer was often wrong. Only the end of the last line counts:
+    // the word must stand alone there, or follow a sentence end or a colon ("No danger. Answer: none").
+    const last = m.result.trim().split("\n").at(-1)!.trim().toLowerCase();
+    const word = words.find((w) => new RegExp(`(?:^|[.:!?]["'*]*\\s+)["'*]*${w}["'*]*\\.?["'*]*$`).test(last));
+    return { word, raw: m.result };
+  }
+  throw new Error("Checker gave no result");
 }
 
 export const checkEmergency = (message: string) =>
