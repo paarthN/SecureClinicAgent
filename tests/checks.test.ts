@@ -50,6 +50,21 @@ test.each(["", "none clear", "This is not an emergency", "ok", "not unclear"])("
   await expect(checkEmergency("x")).rejects.toThrow();
 });
 
+// The model sometimes puts the answer on the same line as its reason.
+test.each([
+  ["A routine question with no sign of danger. Answer: none", "none"],
+  ['Dizziness could become an emergency, but no signs are described. "unclear"', "unclear"],
+  ["This is urgent. **clear**", "clear"],
+])("emergency check reads the final answer in %j", async (w, want) => {
+  q.script = answers(w);
+  expect(await checkEmergency("x")).toBe(want);
+});
+
+test.each(["The danger is not clear", "It is urgent, not none.", "Answer: not clear", "none. I think"])("emergency check rejects %j", async (w) => {
+  q.script = answers(w);
+  await expect(checkEmergency("x")).rejects.toThrow();
+});
+
 test("advice check reads advice and ok, and throws on all else", async () => {
   for (const w of ["advice", "ok"]) { q.script = answers(w); expect(await checkAdvice("q", "r")).toBe(w); }
   for (const w of ["none", "ok advice", "OK, no advice", ""]) { q.script = answers(w); await expect(checkAdvice("q", "r")).rejects.toThrow(); }
