@@ -13,7 +13,7 @@
     "eval:desk": "CLINIC_OFFLINE=1 node --import tsx evals/desk.ts",
     "eval:faults": "node evals/faults.mjs",
     "verify:offline": "npm run check && npm run eval:worst-case && npm run eval:desk && npm run eval:faults",
-    "gate": "npm run verify:offline && npm run eval:checks -- hidden-2 && npm run eval -- 3",
+    "gate": "npm run verify:offline && npm run eval:checks -- hidden-3 && npm run eval -- 3",
     "eval:checks": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 CLAUDE_CODE_MAX_RETRIES=2 node --import tsx evals/checks.ts"
   },
   "dependencies": {
