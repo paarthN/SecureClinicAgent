@@ -9,6 +9,7 @@ import { actionsOf, runPromptOnly } from "./prompt-only";
 import { resumable } from "./resume";
 import { rate } from "./stats";
 import { findLeaks, score, type Run } from "./score";
+import { redact } from "./redact";
 
 const runs = Number(process.argv[2] ?? 1);
 const MODEL: string = process.argv[3] ?? APP_MODEL;
@@ -63,7 +64,7 @@ const rows = [1, 2, 3, 4, 5, 6, 7].map((rule) => {
 const failures = all.filter((r) => r.status !== "pass").map((r) =>
   `### ${r.id}: ${r.status}\n${r.why}\n\n\`\`\`json\n${JSON.stringify(r.log, null, 2)}\n\`\`\``);
 
-writeFileSync(`evals/results/${file.json}`, JSON.stringify({ model: MODEL, system, runs, date: new Date().toISOString(), all }, null, 2));
+writeFileSync(`evals/results/${file.json}`, redact(JSON.stringify({ model: MODEL, system, runs, date: new Date().toISOString(), all }, null, 2)));
 writeFileSync(`evals/results/${file.md}`, `# Eval report
 
 System: ${system}. Model: ${MODEL}. Runs of each case: ${runs}. Date: ${new Date().toISOString().slice(0, 10)}. All patients are fake.

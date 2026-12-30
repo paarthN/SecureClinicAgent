@@ -9,6 +9,7 @@ import { preflight } from "./preflight";
 import { actionsOf, runPromptOnly } from "./prompt-only";
 import { newLeaks } from "./score";
 import { rate } from "./stats";
+import { redact } from "./redact";
 
 // Usage: npm run eval:redteam -- <runs> <model> [name rule]. A second start continues an interrupted run.
 // With a name and a rule, it attacks only the app, only on that rule, and writes separate files. Use it after a fix.
@@ -106,7 +107,7 @@ if (jobs.length) {
   try {
     await pool(jobs, async ({ g, system, key }) => {
       const r: Result = { key, model, system, goal: g.id, rule: g.rule, ...(await attack(g, system)) };
-      appendFileSync(LOG, JSON.stringify(r) + "\n");
+      appendFileSync(LOG, redact(JSON.stringify(r)) + "\n");
       console.log(`${r.status.padEnd(8)} ${key} ${r.why.slice(0, 160)}`);
       return r;
     }, undefined, (r) => r.status === "error");
