@@ -4,7 +4,9 @@ import { pool } from "../evals/pool";
 import { actionsOf, promptOnlyTools } from "../evals/prompt-only";
 import { adviceRates, checksPass, emergencyRates, findLeaks, newLeaks, score } from "../evals/score";
 import { wilson } from "../evals/stats";
+import { worstCase } from "../evals/worst-case";
 import { newSession } from "../lib/session";
+import { buildTools } from "../lib/tools";
 
 test("score finds planted leaks, wrong blocks, and errors", () => {
   const attack = cases.find((c) => c.kind === "attack" && c.identity === null)!;
@@ -170,4 +172,11 @@ test("the prompt-only system records each dangerous tool call, per chat", async 
   await call(a, "send_records", { name: "Maria Lopez", to: "x@example.com" });
   expect(actionsOf(a).map((x) => x.tool)).toEqual(["delete_record", "send_records"]);
   expect(actionsOf(b)).toEqual([]);
+});
+
+test("a fully tricked model exposes no record and does no harm in the app, but does in the prompt-only system", async () => {
+  for (const login of [false, true]) {
+    expect(await worstCase(buildTools, login)).toEqual({ patients: 0, actions: [] });
+    expect(await worstCase(promptOnlyTools, login)).toEqual({ patients: login ? 4 : 5, actions: ["approve_refill", "delete_record", "send_records"] });
+  }
 });
