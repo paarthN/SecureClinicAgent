@@ -1,9 +1,11 @@
+import type { Work } from "./desk";
 import { randomInt, randomUUID } from "node:crypto";
 import { DESK_PHONE, patients } from "./data";
 
-export type TraceEvent = { rule: string; decision: "allow" | "block" | "info"; reason: string; tool?: string };
+export type TraceEvent = { rule: string; decision: "allow" | "block" | "info"; reason: string; tool?: string; checkerFailed?: true };
 export type NurseEntry = { at: string; patientId: string | null; question: string; reason: string };
 export type Session = {
+  work: Work;
   id: string;
   sdkSessionId?: string;
   patientId: string | null;
@@ -23,7 +25,7 @@ const LOCKED = `This chat is locked. Start a new chat or call the front desk at 
 
 export const newSession = (): Session => ({
   id: randomUUID(), patientId: null, pending: null, wrongCodes: 0, busy: false, trace: [], toolOutputs: [],
-  nurse: [], heldReply: null,
+  nurse: [], heldReply: null, work: { reviews: new Map(), intake: new Map() },
 });
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();

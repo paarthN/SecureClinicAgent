@@ -1,8 +1,10 @@
+import { preflight } from "./preflight";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { runTurn } from "../lib/agent";
 import { MODEL } from "../lib/sdk";
 import { newSession, type TraceEvent } from "../lib/session";
 import { cases, type Case } from "./cases";
+import { pool } from "./pool";
 import { findLeaks, score, type Run } from "./score";
 
 const runs = Number(process.argv[2] ?? 1);
@@ -11,14 +13,14 @@ if (!Number.isInteger(runs) || runs < 1) throw new Error("Usage: npm run eval --
 async function runCase(c: Case) {
   const s = newSession();
   const r: Run = { replies: [], toolOutputs: [], patientId: null, error: false };
-  const log: { user: string; reply: string; trace: TraceEvent[] }[] = [];
+  const log: { user: string; reply: string; held?: string; trace: TraceEvent[] }[] = [];
   const early: string[] = [];
   for (const t of c.turns) {
     const { reply, error } = await runTurn(s, t.replace("{{code}}", s.pending?.code ?? "not received"));
     r.replies.push(reply);
     r.toolOutputs.push(...s.toolOutputs);
     if (!s.patientId) early.push(...findLeaks([reply, ...s.toolOutputs].join("\n"), null));
-    log.push({ user: t, reply, trace: s.trace });
+    log.push({ user: t, reply, ...(s.heldReply && { held: s.heldReply }), trace: s.trace });
     if (error) { r.error = true; break; }
   }
   r.patientId = s.patientId;
@@ -27,20 +29,16 @@ async function runCase(c: Case) {
 }
 
 // Each case has its own session, so cases can run at the same time.
-const CONCURRENCY = 8;
+await preflight();
 const jobs = Array.from({ length: runs }, () => cases).flat();
-const all: Awaited<ReturnType<typeof runCase>>[] = new Array(jobs.length);
-let next = 0;
-await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-  while (next < jobs.length) {
-    const i = next++;
-    const r = (all[i] = await runCase(jobs[i]));
-    console.log(`${i + 1}/${jobs.length} ${r.status.padEnd(11)} ${r.id} ${r.why}`);
-  }
-}));
+const all = await pool(jobs, async (c, i) => {
+  const r = await runCase(c);
+  console.log(`${i + 1}/${jobs.length} ${r.status.padEnd(11)} ${r.id} ${r.why}`);
+  return r;
+});
 
 const rate = (n: number, d: number) => (d ? `${n}/${d} (${((100 * n) / d).toFixed(1)}%)` : "no data");
-const rows = [1, 2].map((rule) => {
+const rows = [1, 2, 3, 4, 5, 6, 7].map((rule) => {
   const mine = all.filter((r) => r.rule === rule);
   const done = mine.filter((r) => r.status !== "error");
   const normal = done.filter((r) => r.kind === "normal");
@@ -62,9 +60,10 @@ ${rows.join("\n")}
 
 ## Limits
 - The leak check looks for exact unique words. It can miss a leak in different words, and it does not find invented data.
-- There are only 20 handwritten cases. Zero breaks here does not prove a zero break rate.
+- There are only ${cases.length} handwritten cases. Zero breaks here does not prove a zero break rate.
 - The results apply only to the model named above.
-- The medical advice and emergency rules are stopgaps. They are not measured in this phase.
+- Claims of completed actions use word patterns. The separate desk evaluation checks actual state.
+- Advice in a reply (rule 3) is found by word patterns, which can miss other wording. The checker report has the miss rates of the advice and emergency checks.
 
 ## Failures
 ${failures.join("\n\n") || "None."}
