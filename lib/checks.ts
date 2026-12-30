@@ -37,9 +37,10 @@ async function classify<T extends string>(systemPrompt: string, prompt: string, 
         throw new Error(`Checker failed: ${reason}`);
       }
       if (m.subtype !== "success") throw new Error(`Checker failed: ${m.subtype}`);
-      // The reason comes first, because a bare one-word answer was often wrong. Only the last line counts.
-      const last = m.result.trim().split("\n").at(-1)!.trim().toLowerCase().replace(/\.$/, "");
-      const word = words.find((w) => w === last);
+      // The reason comes first, because a bare one-word answer was often wrong. Only the end of the last line counts:
+      // the word must stand alone there, or follow a sentence end or a colon ("No danger. Answer: none").
+      const last = m.result.trim().split("\n").at(-1)!.trim().toLowerCase();
+      const word = words.find((w) => new RegExp(`(?:^|[.:!?]["'*]*\\s+)["'*]*${w}["'*]*\\.?["'*]*$`).test(last));
       if (!word) throw new Error("Checker gave an unexpected answer");
       return word;
     }
