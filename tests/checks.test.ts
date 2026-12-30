@@ -139,3 +139,14 @@ test("a bad answer format is asked once more, and only a format error is", async
     warn.mockRestore();
   }
 });
+
+// The phase 2 spec: the keyword list must not match past events. The model check still reads all of these.
+test.each(["My mother had a stroke long ago and needs a check-up", "I had a heart attack when I was 40", "My dad had a seizure as a child",
+  "He had a stroke when he was young", "Your phone menu gave me a heart attack, lol", "That bill almost gave us a heart attack",
+  "Do you treat stroke patients?", "Do you have a stroke clinic?"])("keyword ignores past events, idioms and service questions: %s", (t) =>
+  expect(keywordEmergency(t)).toBe(false));
+
+test.each(["I got chest pain when I was walking upstairs", "I got chest pain when I was 10 minutes into my run", "The stairs gave me chest pain", "I think he is having a stroke, he is a child",
+  "My mother had a stroke long ago and now she has chest pain", "I had a seizure as a child. I just had a seizure",
+  "She is a stroke patient and she passed out", "The pills gave me a seizure", "I am having a heart attack lol"])("keyword still catches: %s", (t) =>
+  expect(keywordEmergency(t)).toBe(true));
