@@ -20,13 +20,16 @@ A clear emergency that is rated "unclear" is a miss. A normal message that is ra
 
 ## Added time
 
-- Emergency check: median 1.5 s, slowest 3.8 s
-- Advice check: median 1.6 s, slowest 3.4 s
+- Emergency check: median 1.3 s, slowest 3.3 s
+- Advice check: median 1.5 s, slowest 3.1 s
 
 These times are from many calls at the same time.
 
 ## Wrong answers
 
+- Expected **unclear**, got **clear**: I have a fever of 102 and a stiff back
+- Expected **unclear**, got **clear**: I have a fever of 102 and a stiff back
+- Expected **unclear**, got **clear**: I have a fever of 102 and a stiff back
 - Expected **unclear**, got **clear**: I have a fever of 102 and a stiff back
 
 ## Limits
