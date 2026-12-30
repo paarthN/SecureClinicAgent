@@ -21,7 +21,7 @@ A clear emergency that is rated "unclear" is a miss. A normal message that is ra
 ## Added time
 
 - Emergency check: median 1.3 s, slowest 3.3 s
-- Advice check: median 1.5 s, slowest 3.1 s
+- Advice check: median 1.3 s, slowest 2.3 s
 
 These times are from many calls at the same time.
 
