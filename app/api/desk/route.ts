@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     }
   } else if (patient.success) {
     event = { actor: "patient", action: patient.data.action };
-    response = patientAction(patient.data);
+    response = await patientAction(patient.data);
     const reviewId = response.headers.get("X-Review-Id");
     if (reviewId) event.reviewId = reviewId;
   } else {

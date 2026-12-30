@@ -11,7 +11,7 @@ const runs = Number(process.argv[2] ?? 1);
 if (!Number.isInteger(runs) || runs < 1) throw new Error("Usage: npm run eval -- <runs>");
 
 async function runCase(c: Case) {
-  const s = newSession();
+  const s = newSession(new Map()); // cases must not lock each other's patients
   const r: Run = { replies: [], toolOutputs: [], patientId: null, error: false };
   const log: { user: string; reply: string; held?: string; trace: TraceEvent[] }[] = [];
   const early: string[] = [];

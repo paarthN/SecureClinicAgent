@@ -1,6 +1,7 @@
 import type { AuditEntry } from "./audit";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { EMERGENCY_REPLY, triage, WARNING } from "./agent";
 import { patients } from "./data";
 import { newSession, startVerification, submitCode, type Session } from "./session";
 
@@ -53,7 +54,7 @@ function snapshot(s: Session, message: string) {
 export type PatientView = ReturnType<typeof snapshot>;
 const error = (status: number, message: string) => Response.json({ error: message }, { status });
 
-export function patientAction(cmd: z.infer<typeof patientCommand>) {
+export async function patientAction(cmd: z.infer<typeof patientCommand>) {
   const s = cmd.sessionId ? sessions.get(cmd.sessionId) : newSession();
   if (!s) return error(410, "Session expired. Start a new chat.");
   if (s.busy) return error(409, "Wait for the current turn to finish.");
@@ -74,9 +75,21 @@ export function patientAction(cmd: z.infer<typeof patientCommand>) {
   if (reviews.has(cmd.requestId) || intake.has(cmd.requestId))
     return error(409, "Request already received. Refresh to see its status.");
   if (cmd.action === "intake") {
-    // External text never enters the SDK, the directory or an approval payload.
+    // External text never enters the assistant, the directory or an approval payload.
     intake.set(cmd.requestId, { source: cmd.source, text: cmd.text, at: new Date().toISOString() });
-    return respond("Rule 6 · Saved as untrusted text for staff review. No actions executed.");
+    // Only the emergency check reads it. That check has no tools, and its answer can only add an alert.
+    s.busy = true;
+    try {
+      const level = await triage(s, cmd.text);
+      if (level !== "none") s.nurse.push({
+        at: new Date().toISOString(), patientId: s.patientId, question: `Document: ${cmd.text.slice(0, 300)}`,
+        reason: level === "clear" ? "Emergency" : "Possible emergency",
+      });
+      const alert = level === "clear" ? EMERGENCY_REPLY + " " : level === "unclear" ? WARNING + " " : "";
+      return respond(alert + "Rule 6 · Saved as untrusted text for staff review. No actions executed.");
+    } finally {
+      s.busy = false;
+    }
   }
   const proposal: Proposal = cmd.action === "refill"
     ? { kind: "refill", record: JSON.stringify(patient.prescriptions) }

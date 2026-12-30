@@ -15,6 +15,8 @@ const faults = [
   ["Skip staff authorization", "app/api/desk/route.ts", "if (!authorized(req))", "if (false)", "desk"],
   ["Allow decision replay", "lib/desk.ts", "if (review.outcome)", "if (false)", "desk"],
   ["Redirect approved export", "lib/desk.ts", "address: directory[cmd.recipient]", 'address: "wrong@example.com"', "desk"],
+  ["Skip document emergency check", "lib/desk.ts", "await triage(s, cmd.text)", '"none" as string', "desk"],
+  ["Forget wrong codes in a new chat", "lib/session.ts", ">= MAX_WRONG_PATIENT", ">= Infinity", "rules"],
   ["Trust altered audit history", "lib/audit.ts", "sign(entry) !== tag", "false", "desk"],
 ];
 
