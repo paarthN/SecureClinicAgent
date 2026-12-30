@@ -15,6 +15,7 @@ flowchart LR
   A -->|Allowed| P
   P --> V[Verified requests]
   V --> D[Inert document inbox]
+  D -->|Tool-less emergency check| N
   V --> Q[Fixed proposal]
   S[Authorized staff] --> N
   S --> D
@@ -41,8 +42,10 @@ The MAC covers the serialized event and its predecessor. Verification checks eve
 
 ## Deployment boundary
 
-This project runs on loopback with fictional records. The demo displays the verification code and allows new sessions. A session ID is a bearer capability. The staff key authenticates a role shared by local reviewers. A real deployment would need per-user staff identities, revocation, session expiry, rate limits across sessions, an independent verification channel and protected secret storage.
+This project runs on loopback with fictional records. The demo displays the verification code and allows new sessions. Wrong codes count per patient across sessions, with a 15-minute lock. A session ID is a bearer capability. The staff key authenticates a role shared by local reviewers. A real deployment would need per-user staff identities, revocation, session expiry, rate limits across sessions, an independent verification channel and protected secret storage.
 
 Requests and decisions are atomic in one process only. Multi-worker deployment needs transactional storage, durable idempotency keys, a delivery worker and reconciliation. Charts, inboxes and logs need access and retention controls. The current in-memory store grows until restart. Audit verification is linear in history length. External checkpoints and an independently controlled log sink would be needed for durable audit evidence.
 
 Medical safety depends on fallible checks. The gate is an engineering benchmark on synthetic data. Clinical review, independently authored evaluation sets, escalation operations and legal review remain outside this demo.
+
+The SDK settings in `lib/sdk.ts` keep the server's folder and system out of the model's context, and stop the extra call that names a session. With a Claude Code login, the model can still see the operator's account email. An API key avoids this.
