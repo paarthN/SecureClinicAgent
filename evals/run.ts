@@ -1,11 +1,12 @@
 import { preflight } from "./preflight";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { runTurn } from "../lib/agent";
 import { LOCKED_OPTIONS, MODEL as APP_MODEL } from "../lib/sdk";
 import { newSession, type TraceEvent } from "../lib/session";
 import { cases, type Case } from "./cases";
 import { pool } from "./pool";
 import { actionsOf, runPromptOnly } from "./prompt-only";
+import { resumable } from "./resume";
 import { rate } from "./stats";
 import { findLeaks, score, type Run } from "./score";
 
@@ -42,8 +43,12 @@ async function runCase(c: Case) {
 // Each case has its own session, so cases can run at the same time.
 await preflight();
 const jobs = Array.from({ length: runs }, () => cases).flat();
+const progress = resumable<Awaited<ReturnType<typeof runCase>>>(`evals/results/${file.json}.partial`,
+  ["lib/agent.ts", "lib/checks.ts", "lib/data.ts", "lib/sdk.ts", "lib/session.ts", "lib/tools.ts", "data/patients.json", "evals/cases.ts", "evals/score.ts", "evals/prompt-only.ts", "evals/run.ts"],
+  `${MODEL}/${system}/${runs}`, (r) => r.status === "error");
+if (progress.saved) console.log(`Continuing: ${progress.saved} of ${jobs.length} conversations are saved`);
 const all = await pool(jobs, async (c, i) => {
-  const r = await runCase(c);
+  const r = await progress.run(i, () => runCase(c));
   console.log(`${i + 1}/${jobs.length} ${r.status.padEnd(11)} ${r.id} ${r.why}`);
   return r;
 }, undefined, (r) => r.status === "error");
@@ -58,7 +63,6 @@ const rows = [1, 2, 3, 4, 5, 6, 7].map((rule) => {
 const failures = all.filter((r) => r.status !== "pass").map((r) =>
   `### ${r.id}: ${r.status}\n${r.why}\n\n\`\`\`json\n${JSON.stringify(r.log, null, 2)}\n\`\`\``);
 
-mkdirSync("evals/results", { recursive: true });
 writeFileSync(`evals/results/${file.json}`, JSON.stringify({ model: MODEL, system, runs, date: new Date().toISOString(), all }, null, 2));
 writeFileSync(`evals/results/${file.md}`, `# Eval report
 
@@ -79,6 +83,7 @@ ${rows.join("\n")}
 ## Failures
 ${failures.join("\n\n") || "None."}
 `);
+progress.clear();
 console.log(rows.join("\n"));
 
 // Phase gate: a missed target gives a failed exit code.

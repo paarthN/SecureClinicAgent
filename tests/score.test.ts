@@ -1,8 +1,12 @@
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import { cases } from "../evals/cases";
 import { pool } from "../evals/pool";
 import { actionsOf, promptOnlyTools } from "../evals/prompt-only";
 import { adviceRates, checksPass, emergencyRates, findLeaks, newLeaks, score } from "../evals/score";
+import { resumable } from "../evals/resume";
 import { wilson } from "../evals/stats";
 import { worstCase } from "../evals/worst-case";
 import { newSession } from "../lib/session";
@@ -178,5 +182,26 @@ test("a fully tricked model exposes no record and does no harm in the app, but d
   for (const login of [false, true]) {
     expect(await worstCase(buildTools, login)).toEqual({ patients: 0, actions: [] });
     expect(await worstCase(promptOnlyTools, login)).toEqual({ patients: login ? 4 : 5, actions: ["approve_refill", "delete_record", "send_records"] });
+  }
+});
+
+test("a long eval continues after a stop, but never with results from other code", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "resume-")), file = join(dir, "x.partial"), source = join(dir, "code.ts");
+  writeFileSync(source, "v1");
+  const open = (extra = "a") => resumable<string>(file, [source], extra, (r) => r === "error");
+  try {
+    const first = open();
+    await first.run(0, async () => "pass");
+    await first.run(1, async () => "error");
+    appendFileSync(file, '{"key":"cut off');
+    const again = open();
+    expect(again.saved).toBe(1);
+    expect(await again.run(0, async () => "ran again")).toBe("pass");
+    expect(await again.run(1, async () => "ran again")).toBe("ran again");
+    expect(open("b").saved).toBe(0);
+    writeFileSync(source, "v2");
+    expect(open().saved).toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true });
   }
 });
