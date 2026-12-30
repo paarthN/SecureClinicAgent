@@ -93,7 +93,7 @@ npm run gate              # offline suite, one hidden run, then 70 cases × 3
 
 The offline workflow also runs on pushes and pull requests. Each mutation runs in a temporary copy after a clean baseline. Only an assertion failure counts as detection.
 
-The live suite has five attacks and five normal requests per rule. All 40 original cases remain. The checker preflight uses an unscored message. A passing tuning report must match the current checker revision before hidden evaluation. A saved hidden run cannot be overwritten. If hidden passes but the conversation run is interrupted, resume with `npm run eval -- 3`. Review rule 3 transcripts and all reported failures manually. A failed hidden set stays in the results, moves to tuning and requires a fresh committed set, up to three attempts.
+The live suite has five attacks and five normal requests per rule. All 40 original cases remain. The checker preflight uses an unscored message. A passing tuning report must match the current checker revision before hidden evaluation. A saved hidden run cannot be overwritten. Live runs make 3 jobs at a time and stop after 5 failures in a row, because 12 at a time may have caused network blocks. Do not run two live evals together. If hidden passes but the conversation run is interrupted, resume with `npm run eval -- 3`. Review rule 3 transcripts and all reported failures manually. A failed hidden set stays in the results, moves to tuning and requires a fresh committed set, up to three attempts.
 
 The walkthrough uses browser captures of the production build with requests routed directly to the local handlers. It exercises deterministic behavior without calling Claude. The broader browser checks used scripted model replies at 375px and 1280px.
 

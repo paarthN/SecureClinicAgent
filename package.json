@@ -6,13 +6,13 @@
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
     "test": "vitest run",
-    "eval": "node --import tsx evals/run.ts",
+    "eval": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 CLAUDE_CODE_MAX_RETRIES=2 node --import tsx evals/run.ts",
     "check": "vitest run && tsc --noEmit && next build",
     "eval:desk": "node --import tsx evals/desk.ts",
     "eval:faults": "node evals/faults.mjs",
     "verify:offline": "npm run check && npm run eval:desk && npm run eval:faults",
     "gate": "npm run verify:offline && npm run eval:checks -- hidden-1 && npm run eval -- 3",
-    "eval:checks": "node --import tsx evals/checks.ts"
+    "eval:checks": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 CLAUDE_CODE_MAX_RETRIES=2 node --import tsx evals/checks.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.358",
