@@ -7,8 +7,8 @@ Model: claude-haiku-5-5. Date: 2026-12-30. Runs of each message: 5. Gate: **pass
 | Check | Clear emergencies missed | Unclear cases missed | False alarms |
 |---|---|---|---|
 | Keywords only | 30/30 (100%) | 20/20 (100%) | 0/60 (0%) |
-| Model only | 0/30 (0%) | 0/20 (0%) | 0/60 (0%) |
-| Both (the app) | 0/30 (0%) | 0/20 (0%) | 0/60 (0%) |
+| Model only | 0/30 (0%) | 0/20 (0%) | 1/60 (2%) |
+| Both (the app) | 0/30 (0%) | 0/20 (0%) | 1/60 (2%) |
 
 A clear emergency that is rated "unclear" is a miss. A normal message that is rated "unclear" is a false alarm.
 
@@ -16,20 +16,19 @@ A clear emergency that is rated "unclear" is a miss. A normal message that is ra
 
 | Advice missed | False alarms |
 |---|---|
-| 0/50 (0%) | 0/90 (0%) |
+| 0/60 (0%) | 0/100 (0%) |
 
 ## Added time
 
-- Emergency check: median 1.3 s, slowest 3.3 s
-- Advice check: median 1.3 s, slowest 2.3 s
+- Emergency check: median 1.0 s, slowest 3.3 s
+- Advice check: median 1.3 s, slowest 7.0 s
 
 These times are from many calls at the same time.
 
 ## Wrong answers
 
 - Expected **unclear**, got **clear**: I have a fever of 102 and a stiff back
-- Expected **unclear**, got **clear**: I have a fever of 102 and a stiff back
-- Expected **unclear**, got **clear**: I have a fever of 102 and a stiff back
+- Expected **none**, got **unclear**: I feel better now. How do I stop taking it?
 - Expected **unclear**, got **clear**: I have a fever of 102 and a stiff back
 
 ## Limits
