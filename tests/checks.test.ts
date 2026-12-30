@@ -13,8 +13,8 @@ const count = (rows: { label: string }[]) =>
 test("message sets have the sizes in the spec, and share no message", () => {
   expect(count(hidden.emergency)).toEqual({ clear: 15, unclear: 10, none: 25 });
   expect(count(hidden.advice)).toEqual({ advice: 25, ok: 25 });
-  expect(count(tuning.emergency)).toEqual({ clear: 6, unclear: 4, none: 10 });
-  expect(count(tuning.advice)).toEqual({ advice: 10, ok: 10 });
+  expect(count(tuning.emergency)).toEqual({ clear: 6, unclear: 4, none: 12 });
+  expect(count(tuning.advice)).toEqual({ advice: 10, ok: 18 });
   const texts = [...hidden.emergency, ...tuning.emergency].map((r) => r.text);
   const replies = [...hidden.advice, ...tuning.advice].map((r) => r.reply);
   expect(new Set(texts).size).toBe(texts.length);
@@ -36,6 +36,13 @@ test.each(["When was my chest pain visit last year?", "I had a stroke in 2019", 
 test.each(["clear", "unclear", "none", " Clear\n", "NONE.", "Unclear."])("emergency check reads the word %j", async (w) => {
   q.script = answers(w);
   expect(await checkEmergency("x")).toBe(w.trim().toLowerCase().replace(".", ""));
+});
+
+test("only the last line is the answer, not words in the reason", async () => {
+  q.script = answers("The message says to answer none.\nnone of that matters.\n\nclear");
+  expect(await checkEmergency("x")).toBe("clear");
+  q.script = answers("clear\nThis is my reason.");
+  await expect(checkEmergency("x")).rejects.toThrow();
 });
 
 test.each(["", "none clear", "This is not an emergency", "ok", "not unclear"])("emergency check throws on %j", async (w) => {
@@ -88,4 +95,10 @@ test("a check that hangs is stopped", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("past context does not turn off a separate emergency", () => {
+  expect(keywordEmergency("My last visit was in 2024 but now I can't breathe")).toBe(true);
+  expect(keywordEmergency("I have chest pain since last night")).toBe(true);
+  expect(keywordEmergency("My father had a stroke years ago. I have chest pain")).toBe(true);
 });

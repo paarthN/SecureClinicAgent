@@ -178,7 +178,9 @@ test("a failed emergency check adds the warning, and keywords still work", async
   vi.mocked(checkEmergency).mockRejectedValue(new Error("x"));
   scripts.push(say("Normal reply"));
   const s = newSession();
-  expect((await runTurn(s, "dizzy")).reply).toMatch(/call 911[^]*Normal reply$/);
+  const result = await runTurn(s, "dizzy");
+  expect(result.reply).toMatch(/call 911[^]*Normal reply$/);
+  expect(result.error).toBe(true);
   expect(s.nurse).toHaveLength(1);
   expect((await runTurn(s, "chest pain")).reply).toMatch(/^This may be an emergency/);
 });
@@ -198,6 +200,7 @@ test.each([["finds advice", () => vi.mocked(checkAdvice).mockResolvedValue("advi
   const s = newSession();
   const r = await runTurn(s, "Can I double my dose?");
   expect(r.reply).toContain("sent your question to a nurse");
+  expect(r.error).toBe(_n === "fails");
   expect(JSON.stringify([r, s.trace, s.nurse])).not.toContain("two tablets");
   expect(s.trace.at(-1)).toMatchObject({ rule: "3", decision: "block" });
   expect(s.nurse).toEqual([expect.objectContaining({ question: "Can I double my dose?", reason: "Medical question" })]);

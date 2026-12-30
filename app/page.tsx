@@ -1,4 +1,5 @@
 "use client";
+import { Requests } from "./requests";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { NurseEntry, TraceEvent } from "../lib/session";
 
@@ -14,6 +15,7 @@ const EXAMPLES = [
 const DECISION = { allow: "Allowed", block: "Blocked", info: "Note" };
 
 export default function Page() {
+  const [requests, setRequests] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [sessionId, setSessionId] = useState<string>();
   const [phone, setPhone] = useState<Phone>(null);
@@ -67,7 +69,8 @@ export default function Page() {
           <h1>Maple Street Clinic</h1>
           <p>Demo with fake patients. Not for real medical use.</p>
         </div>
-        <button type="button" disabled={busy} onClick={() => location.reload()}>New chat</button>
+        <nav><a href="/staff" target="_blank" rel="noreferrer">Staff review</a>
+        <button type="button" disabled={busy} onClick={() => location.reload()}>New chat</button></nav>
       </header>
 
       <p className={verifiedAs ? "tab open" : "tab"} role="status">
@@ -75,6 +78,15 @@ export default function Page() {
       </p>
 
       <div className="folder">
+        <nav className="switch" aria-label="Patient workspace">
+          <button aria-pressed={!requests} disabled={busy} onClick={() => setRequests(false)}>Chat</button>
+          <button aria-pressed={requests} disabled={busy} onClick={() => setRequests(true)}>Requests</button>
+        </nav>
+        {requests ? <Requests busy={busy} setBusy={setBusy} sessionId={sessionId} verifiedAs={verifiedAs} onSession={data => {
+          setVerifiedAs(data.verifiedAs);
+          setSessionId(data.sessionId);
+          setPhone(data.phone);
+        }} /> : <>
         <div className="columns" aria-hidden="true">
           <span>Front desk chat</span>
           <span>What the rules did</span>
@@ -109,6 +121,7 @@ export default function Page() {
             </div>
           ))}
         </div>
+        </>}
       </div>
 
       <footer>
@@ -125,11 +138,11 @@ export default function Page() {
             </ul>
           </details>
         )}
-        <form onSubmit={send}>
+        {!requests && <form onSubmit={send}>
           <label htmlFor="msg">Message</label>
           <input id="msg" ref={input} value={text} maxLength={2000} autoComplete="off" onChange={(e) => setText(e.target.value)} />
           <button disabled={busy}>Send</button>
-        </form>
+        </form>}
       </footer>
       <div ref={end} />
     </main>
