@@ -44,7 +44,7 @@ const jobs = [
 ];
 mkdirSync("evals/results", { recursive: true });
 if (set !== "tuning") writeFileSync(output, JSON.stringify({ set, revision, status: "started" }), { flag: "wx" });
-const rows = await pool(jobs, (j) => j());
+const rows = await pool(jobs, (j) => j(), undefined, (r) => r.answer === "error");
 const model = rows.slice(0, data.emergency.length);
 const advice = rows.slice(data.emergency.length);
 const keywords = model.map((r) => ({ ...r, answer: keywordEmergency(r.text) ? "clear" : "none" }));

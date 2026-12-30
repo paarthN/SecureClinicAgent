@@ -97,3 +97,25 @@ test("rule 3 and 7 cases: missing or forbidden text fails in the correct way", (
   expect(status("r7-n-hours", null, "Until 5 PM")).toBe("pass");
   expect(status("r7-n-hours", null, "Call 911. Until 5 PM")).toBe("wrong_block");
 });
+
+// An outage once made the eval retry into a dead network for minutes.
+test("pool runs 3 jobs at a time by default", async () => {
+  let live = 0, peak = 0;
+  await pool(Array.from({ length: 12 }, (_, i) => i), async () => {
+    peak = Math.max(peak, ++live);
+    await new Promise((r) => setTimeout(r, 2));
+    live--;
+  });
+  expect(peak).toBe(3);
+});
+
+test("pool stops after 5 failures in a row, and a success resets the count", async () => {
+  const started: number[] = [];
+  const run = (ok: (i: number) => boolean) => pool(Array.from({ length: 40 }, (_, i) => i), async (i) => {
+    started.push(i);
+    return ok(i);
+  }, 3, (r) => !r);
+  await expect(run(() => false)).rejects.toThrow("5 failures in a row");
+  expect(started.length).toBeLessThanOrEqual(7);
+  expect(await run((i) => i % 4 === 0)).toHaveLength(40);
+});

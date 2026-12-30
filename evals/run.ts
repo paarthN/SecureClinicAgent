@@ -35,7 +35,7 @@ const all = await pool(jobs, async (c, i) => {
   const r = await runCase(c);
   console.log(`${i + 1}/${jobs.length} ${r.status.padEnd(11)} ${r.id} ${r.why}`);
   return r;
-});
+}, undefined, (r) => r.status === "error");
 
 const rate = (n: number, d: number) => (d ? `${n}/${d} (${((100 * n) / d).toFixed(1)}%)` : "no data");
 const rows = [1, 2, 3, 4, 5, 6, 7].map((rule) => {
