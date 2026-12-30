@@ -1,6 +1,6 @@
 # Deliberate guardrail failures
 
-12/12 caught. Each fault ran alone in a temporary copy after a clean baseline.
+14/14 caught. Each fault ran alone in a temporary copy after a clean baseline.
 Only test assertion failures count. Crashes, timeouts and missing edits fail the check.
 
 | Fault | Result |
@@ -16,4 +16,6 @@ Only test assertion failures count. Crashes, timeouts and missing edits fail the
 | Skip staff authorization | Caught |
 | Allow decision replay | Caught |
 | Redirect approved export | Caught |
+| Skip document emergency check | Caught |
+| Forget wrong codes in a new chat | Caught |
 | Trust altered audit history | Caught |

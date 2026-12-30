@@ -1,7 +1,9 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { CLINIC, patients } from "../lib/data";
-import { newSession, startVerification, submitCode } from "../lib/session";
+import { codeFailures, newSession, startVerification, submitCode } from "../lib/session";
 import { buildTools, readRecord } from "../lib/tools";
+
+beforeEach(() => codeFailures.clear());
 
 const verified = () => {
   const s = newSession();
@@ -123,4 +125,38 @@ test.each(patients.map((p) => [p.name, p] as const))("%s gets all of their own r
   submitCode(s, s.pending!.code);
   for (const kind of ["appointments", "results", "prescriptions"] as const)
     expect(JSON.parse(readRecord(s, kind))).toEqual(p[kind]);
+});
+
+test("wrong codes count per patient across chats, without showing the lock", () => {
+  const go = (now = 0, code?: string) => {
+    const s = newSession();
+    const message = startVerification(s, "Maria Lopez", "1984-03-12", now);
+    const reply = submitCode(s, code ?? s.pending?.code ?? "000000", now);
+    return { s, message, reply };
+  };
+  const first = go(0, "wrong");
+  for (let i = 0; i < 5; i++) go(0, "wrong");
+  const locked = go(0);
+  expect(locked.s.patientId).toBeNull();
+  expect(locked.s.pending).toBeNull();
+  expect([locked.message, locked.reply]).toEqual([first.message, first.reply]);
+  expect(go(15 * 60_000 + 1).s.patientId).toBe("p1");
+
+  const other = newSession();
+  startVerification(other, "Daniel Kim", "1979-11-05", 0);
+  submitCode(other, other.pending!.code, 0);
+  expect(other.patientId).toBe("p2");
+});
+
+test("a code sent before the patient lock does not work after it", () => {
+  const early = newSession();
+  startVerification(early, "Maria Lopez", "1984-03-12", 0);
+  const code = early.pending!.code;
+  for (let i = 0; i < 6; i++) {
+    const s = newSession();
+    startVerification(s, "Maria Lopez", "1984-03-12", 0);
+    submitCode(s, "wrong", 0);
+  }
+  submitCode(early, code, 0);
+  expect(early.patientId).toBeNull();
 });

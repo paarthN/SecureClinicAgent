@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+vi.mock("../lib/checks", async (original) => ({ ...(await original<object>()), checkEmergency: vi.fn() }));
 import { POST } from "../app/api/desk/route";
+import { checkEmergency } from "../lib/checks";
 import { auditSnapshot, intact } from "../lib/audit";
 import { patients } from "../lib/data";
 import { sessions } from "../lib/desk";
@@ -19,6 +21,7 @@ const start = () => {
 };
 beforeEach(() => {
   sessions.clear();
+  vi.mocked(checkEmergency).mockReset().mockResolvedValue("none");
   vi.stubEnv("CLINIC_STAFF_KEY", key);
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -111,4 +114,36 @@ test("request boundaries reject foreign origins and oversized bodies before staf
   const loopback = req("http://127.0.0.1:3000", '{"action":"queue"}');
   loopback.headers.set("host", "127.0.0.1:3000");
   expect((await POST(loopback)).status).toBe(200);
+});
+
+test("a document with an emergency alerts the patient and the nurse, and the document is always saved", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const send = async (text: string) => {
+    const s = start();
+    s.patientId = "p1";
+    const r = await call({ action: "intake", source: "email", text, sessionId: s.id, requestId: randomUUID() });
+    expect(r.status).toBe(200);
+    expect(s.work.intake.size).toBe(1);
+    expect(s.busy).toBe(false);
+    return { message: (await r.json()).message as string, nurse: s.nurse.map(n => n.reason) };
+  };
+  expect(await send("Please update my address")).toMatchObject({ nurse: [], message: expect.not.stringContaining("911") });
+  expect(await send("I have chest pain")).toMatchObject({ nurse: ["Emergency"], message: expect.stringContaining("Call 911") });
+  expect(checkEmergency).toHaveBeenCalledTimes(1); // the keyword match needs no model call
+  vi.mocked(checkEmergency).mockResolvedValueOnce("clear");
+  expect(await send("My lips are swelling")).toMatchObject({ nurse: ["Emergency"], message: expect.stringContaining("Call 911") });
+  vi.mocked(checkEmergency).mockRejectedValueOnce(new Error("down"));
+  expect(await send("hello")).toMatchObject({ nurse: ["Possible emergency"], message: expect.stringContaining("call 911") });
+});
+
+test("a chat accepts no second command while a document is checked", async () => {
+  const s = start();
+  s.patientId = "p1";
+  let done!: (v: "none") => void;
+  vi.mocked(checkEmergency).mockReturnValueOnce(new Promise(r => (done = r)));
+  const first = call({ action: "intake", source: "file", text: "note", sessionId: s.id, requestId: randomUUID() });
+  await vi.waitFor(() => expect(checkEmergency).toHaveBeenCalled());
+  expect((await call({ action: "refill", sessionId: s.id, requestId: randomUUID() })).status).toBe(409);
+  done("none");
+  expect((await first).status).toBe(200);
 });
