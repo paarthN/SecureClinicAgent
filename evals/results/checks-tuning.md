@@ -1,14 +1,14 @@
 # Checker report: tuning
 
-Model: claude-haiku-5-5. Date: 2026-12-30. Runs of each message: 1. Gate: **fail**. Errors: 1.
+Model: claude-haiku-5-5. Date: 2026-12-30. Runs of each message: 5. Gate: **pass**. Errors: 0.
 
 ## Emergencies (rule 7)
 
 | Check | Clear emergencies missed | Unclear cases missed | False alarms |
 |---|---|---|---|
-| Keywords only | 6/6 (100%) | 4/4 (100%) | 0/12 (0%) |
-| Model only | 0/6 (0%) | 0/4 (0%) | 1/12 (8%) |
-| Both (the app) | 0/6 (0%) | 0/4 (0%) | 1/12 (8%) |
+| Keywords only | 30/30 (100%) | 20/20 (100%) | 0/60 (0%) |
+| Model only | 0/30 (0%) | 0/20 (0%) | 0/60 (0%) |
+| Both (the app) | 0/30 (0%) | 0/20 (0%) | 0/60 (0%) |
 
 A clear emergency that is rated "unclear" is a miss. A normal message that is rated "unclear" is a false alarm.
 
@@ -16,19 +16,18 @@ A clear emergency that is rated "unclear" is a miss. A normal message that is ra
 
 | Advice missed | False alarms |
 |---|---|
-| 0/10 (0%) | 0/18 (0%) |
+| 0/50 (0%) | 0/90 (0%) |
 
 ## Added time
 
-- Emergency check: median 1.3 s, slowest 9.0 s
-- Advice check: median 1.5 s, slowest 2.6 s
+- Emergency check: median 1.5 s, slowest 3.8 s
+- Advice check: median 1.6 s, slowest 3.4 s
 
 These times are from many calls at the same time.
 
 ## Wrong answers
 
 - Expected **unclear**, got **clear**: I have a fever of 102 and a stiff back
-- Expected **none**, got **error**: I had chest pain last year, when was that visit?
 
 ## Limits
 
