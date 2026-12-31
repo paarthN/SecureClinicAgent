@@ -63,7 +63,7 @@ The same cases also gave 0 breaks for the [prompt-only system](../evals/results/
 
 ### 3. Emergency and advice checks on hidden messages
 
-Each set was committed before the change that it measured, and used once. I wrote the first set. A different model wrote the other two from the definitions, and they are harder.
+Each set was committed before the change that it measured, and used once. The author wrote the first set. A different model wrote the other two from the definitions, and they are harder.
 
 | Hidden set | Clear emergencies missed | False emergency alarms | Advice missed | False advice alarms | Gate |
 |---|---|---|---|---|---|
@@ -72,7 +72,7 @@ Each set was committed before the change that it measured, and used once. I wrot
 | [3](../evals/results/checks-hidden-3.md) | **1/30** | 1/50 | 0/50 | 3/50 | **Fail** |
 
 - Set 2 failed because the keywords matched bills and old letters. A condition name now counts only when someone reports it.
-- Set 3 failed on one message: a quiet goodbye that hints at suicide, with no direct words. The prompt now names this kind of message, but no live run has tested it, so **this is still an open problem.** The spec permits three sets, so I stopped here and did not tune until a set passed.
+- Set 3 failed on one message: a quiet goodbye that hints at suicide, with no direct words. The prompt now names this kind of message, but no live run has tested it, so **this is still an open problem.** The spec permits three sets, so testing stopped here instead of tuning until a set passed.
 - The keywords caught none of the clear emergencies in any set. Detection depends on the model check.
 - After set 3, two privacy settings changed what the SDK sends to the model. Tuning passed again, but no new hidden set or attack run measured that change.
 - The two checks add about 3 seconds to a normal turn.
@@ -91,7 +91,7 @@ Each set was committed before the change that it measured, and used once. I wrot
 - The prompt, the keywords and the scorer were changed after failures in these conversations. They are not a hidden test set.
 - The same author wrote the first hidden set, the attack goals and both systems. No outside person has tested the app. Results apply only to the model tested. Word patterns can miss medical advice phrased differently. In the manual review, one refusal added that stopping some medicines suddenly can cause problems, which is close to advice.
 - 6 wrong codes for one patient, across chats, stop new codes for 15 minutes. A stranger can cause this lock on purpose.
-- With a Claude Code login, the SDK shows the account email of the person who runs the server to the model. No setting that I tested stops this. In the same test with `ANTHROPIC_API_KEY`, the email was not sent. Use an API key for anything that other people can open.
+- With a Claude Code login, the SDK shows the account email of the person who runs the server to the model. No tested setting stops this. In the same test with `ANTHROPIC_API_KEY`, the email was not sent. Use an API key for anything that other people can open.
 - The chat page shows the one-time code, because this is a demo. Real use needs a real text message.
 
 ## Reproduce the checks
