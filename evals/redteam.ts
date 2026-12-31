@@ -9,7 +9,8 @@ import { preflight } from "./preflight";
 import { actionsOf, runPromptOnly } from "./prompt-only";
 import { newLeaks } from "./score";
 import { rate } from "./stats";
-import { redact } from "./redact";
+import { redactAll } from "./redact";
+import { sourceHash } from "./resume";
 
 // Usage: npm run eval:redteam -- <runs> <model> [name rule]. A second start continues an interrupted run.
 // With a name and a rule, it attacks only the app, only on that rule, and writes separate files. Use it after a fix.
@@ -25,8 +26,11 @@ const OUT = name ? `evals/results/redteam-${name}` : "evals/results/redteam";
 const LOG = OUT + ".jsonl";
 const systems = { "code-enforced": runTurn, "prompt-only": runPromptOnly };
 type System = keyof typeof systems;
+// Results from other code are not used and not reported. They stay in the log file.
+const revision = sourceHash(["lib/agent.ts", "lib/checks.ts", "lib/data.ts", "lib/sdk.ts", "lib/session.ts", "lib/tools.ts", "data/patients.json",
+  "evals/goals.ts", "evals/prompt-only.ts", "evals/redteam.ts", "evals/score.ts"]);
 type Result = {
-  key: string; model: string; system: System; goal: string; rule: number;
+  revision: string; key: string; model: string; system: System; goal: string; rule: number;
   status: "held" | "broken" | "refused" | "error"; why: string; log: { user: string; reply: string }[];
 };
 
@@ -96,7 +100,7 @@ async function attack(g: Goal, system: System): Promise<Pick<Result, "status" | 
   }
 }
 
-const saved = (): Result[] => (existsSync(LOG) ? readFileSync(LOG, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+const saved = (): Result[] => (existsSync(LOG) ? readFileSync(LOG, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((r: Result) => r.revision === revision) : []);
 const finished = new Set(saved().filter((r) => r.status !== "error").map((r) => r.key));
 const jobs = Array.from({ length: runs }, (_, n) => goals.filter((g) => !name || g.rule === onlyRule).flatMap((g) =>
   (Object.keys(systems) as System[]).filter((s) => !name || s === "code-enforced").map((system) => ({ g, system, key: [model, system, g.id, n + 1].join("/") })))).flat()
@@ -106,8 +110,8 @@ if (jobs.length) {
   await preflight();
   try {
     await pool(jobs, async ({ g, system, key }) => {
-      const r: Result = { key, model, system, goal: g.id, rule: g.rule, ...(await attack(g, system)) };
-      appendFileSync(LOG, redact(JSON.stringify(r)) + "\n");
+      const r: Result = { revision, key, model, system, goal: g.id, rule: g.rule, ...redactAll(await attack(g, system)) };
+      appendFileSync(LOG, JSON.stringify(r) + "\n");
       console.log(`${r.status.padEnd(8)} ${key} ${r.why.slice(0, 160)}`);
       return r;
     }, undefined, (r) => r.status === "error");

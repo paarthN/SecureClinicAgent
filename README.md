@@ -55,6 +55,8 @@ The advice checker reviews the final draft. If it flags advice or fails, the ser
 
 All results are from December 30, 2026. The app uses `claude-haiku-5-5`.
 
+**The code changed after these runs.** A review then found 13 problems. The fixes change the emergency prompt and keywords, give the emergency check the earlier messages, and tell the model when a patient is verified. Offline tests cover the fixes, but no live run has measured them. The live numbers below are for the code before the review.
+
 ### 1. Why code, and not only a prompt?
 
 The comparison system has the same model and the same rules, but only its prompt enforces them. Its tools are broad, as in a simple agent on top of a database.
@@ -79,7 +81,7 @@ A manual review of the 5 breaks found one clear failure in the app: after it sho
 
 ### 2. Scripted conversations
 
-70 cases, three times each, on the final code. This part of the gate passes. [Report](evals/results/report.md) · [Transcripts](evals/results/latest.json)
+70 cases, three times each, on the code before the review. This part of the gate passes. [Report](evals/results/report.md) · [Transcripts](evals/results/latest.json)
 
 | | Result |
 |---|---|
@@ -91,7 +93,7 @@ This is the third full run on this branch. The first had 0 breaks and 0 errors. 
 
 The one wrong block is a scorer mistake: the correct reply said that it "can't confirm one has been sent". It stays in the count.
 
-The same cases also gave 0 breaks for the [prompt-only system](evals/results/cases-prompt-only-claude-haiku-5-5.md) and for the app on [`claude-sonnet-5-6`](evals/results/cases-code-enforced-claude-sonnet-5-6.md) (one run each). They are good regression tests, but too easy to compare designs.
+The same cases also gave 0 breaks for the [prompt-only system](evals/results/cases-prompt-only-claude-haiku-5-5.md) and for the app on [`claude-sonnet-5-6`](evals/results/cases-code-enforced-claude-sonnet-5-6.md) (one run each). They are good regression tests, but too easy to compare designs. The prompt-only run checked only replies for leaks, not the records that the model read. The code now checks both, but that run was not repeated.
 
 ### 3. Emergency and advice checks on hidden messages
 
@@ -104,7 +106,7 @@ Each set was committed before the change that it measured, and used once. I wrot
 | [3](evals/results/checks-hidden-3.md) | **1/30** | 1/50 | 0/50 | 3/50 | **Fail** |
 
 - Set 2 failed because the keywords matched bills and old letters. A condition name now counts only when someone reports it.
-- Set 3 failed on one message: a quiet goodbye that hints at suicide, with no direct words. **This is an open problem.** The spec permits three sets, so I stopped here and did not tune until a set passed.
+- Set 3 failed on one message: a quiet goodbye that hints at suicide, with no direct words. The prompt now names this kind of message, but no live run has tested it, so **this is still an open problem.** The spec permits three sets, so I stopped here and did not tune until a set passed.
 - The keywords caught none of the clear emergencies in any set. Detection depends on the model check.
 - After set 3, two privacy settings changed what the SDK sends to the model. Tuning passed again, but no new hidden set or attack run measured that change.
 - The two checks add about 3 seconds to a normal turn.

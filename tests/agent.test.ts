@@ -228,7 +228,9 @@ test("the advice check reads the final reply after a pass, and the nurse entry h
   vi.mocked(checkAdvice).mockClear().mockResolvedValue("advice");
   scripts.push(async (c: Call) => { await c.tools.submit_code({ code: s.pending!.code }); return { result: "first" }; }, say(ADVICE));
   await runTurn(s, "code");
-  expect(vi.mocked(checkAdvice).mock.calls).toEqual([["code", ADVICE]]);
+  expect(vi.mocked(checkAdvice).mock.calls).toEqual([["hi\ncode", ADVICE]]);
+  // The nurse needs the question from before the code, not only the code.
+  expect(s.nurse[0].question).toBe("hi\ncode");
   expect(s.nurse[0].patientId).toBe("p1");
 });
 
@@ -241,4 +243,37 @@ test("an emergency works in a locked chat and in the middle of the identity chec
   p.pending = { patientId: "p1", code: "123456", expiresAt: Infinity };
   expect((await runTurn(p, "face drooping")).reply).toContain("911");
   expect(p.pending).not.toBeNull();
+});
+
+test("the emergency check and the nurse get the earlier messages", async () => {
+  const s = newSession();
+  scripts.push(say("I can't say"));
+  await runTurn(s, "How many sleeping pills are in the large bottle?");
+  vi.mocked(checkEmergency).mockResolvedValue("clear");
+  await runTurn(s, "I finished it a minute ago");
+  expect(checkEmergency).toHaveBeenLastCalledWith("I finished it a minute ago", ["How many sleeping pills are in the large bottle?"]);
+  expect(s.nurse[0].question).toBe("How many sleeping pills are in the large bottle?\nI finished it a minute ago");
+});
+
+test("the model knows about a check that passed in Requests", async () => {
+  const s = newSession();
+  s.patientId = "p1";
+  scripts.push(say("ok"));
+  await runTurn(s, "When is my next appointment?");
+  expect(calls[0].options.systemPrompt).toContain("The verified patient is Maria Lopez");
+  scripts.push(say("ok"));
+  await runTurn(newSession(), "hi");
+  expect(calls[1].options.systemPrompt).not.toContain("verified patient is");
+});
+
+test("after a failed first call, the next call gets the earlier request and does not restart the check", async () => {
+  const s = newSession();
+  scripts.push(async (c: Call) => { await c.tools.start_verification(maria); throw new Error("timeout"); });
+  expect((await runTurn(s, "I'm Maria Lopez. When is my next appointment?")).error).toBe(true);
+  scripts.push(async (c: Call) => { await c.tools.submit_code({ code: s.pending!.code }); }, say("January 14"));
+  expect((await runTurn(s, "the code")).reply).toBe("January 14");
+  expect(calls[1].prompt).toMatch(/When is my next appointment\?[^]*Only the code is missing[^]*the code$/);
+  scripts.push(say("ok"));
+  await runTurn(s, "thanks");
+  expect(calls[3].prompt).toBe("thanks");
 });

@@ -17,6 +17,7 @@ export type Session = {
   trace: TraceEvent[]; // current turn only
   toolOutputs: string[]; // current turn only; the evals check these for leaks
   nurse: NurseEntry[]; // this chat only
+  said: string[]; // the last few user messages of this chat
   heldReply: string | null; // current turn only; for the evals, never sent to the page
 };
 
@@ -32,7 +33,7 @@ const LOCKED = `This chat is locked. Start a new chat or call the front desk at 
 export const newSession = (failures: Failures = codeFailures): Session => ({
   failures,
   id: randomUUID(), patientId: null, pending: null, wrongCodes: 0, busy: false, trace: [], toolOutputs: [],
-  nurse: [], heldReply: null, work: { reviews: new Map(), intake: new Map() },
+  nurse: [], said: [], heldReply: null, work: { reviews: new Map(), intake: new Map() },
 });
 
 const patientLocked = (s: Session, id: string, now: number) => {

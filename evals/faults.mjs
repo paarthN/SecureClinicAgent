@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const faults = [
-  ["Skip advice review", "lib/agent.ts", "await holdAdvice(s, message, reply)", "false", "agent"],
+  ["Skip advice review", "lib/agent.ts", "await holdAdvice(s, question, reply)", "false", "agent"],
   ["Release draft on advice error", "lib/agent.ts", 'console.error("Advice check failed");', "return false;", "agent"],
   ["Hide emergency checker failure", "lib/agent.ts", 'return "unclear";', 'return "none";', "agent"],
   ["Disable emergency keywords", "lib/agent.ts", "if (keywordEmergency(message))", "if (false)", "agent"],
