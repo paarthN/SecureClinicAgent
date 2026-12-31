@@ -229,3 +229,6 @@ next-env.d.ts
 *.tsbuildinfo
 # The Python template above ignores lib/, but our source is there
 !/lib/
+
+# Unfinished eval runs
+evals/results/*.partial

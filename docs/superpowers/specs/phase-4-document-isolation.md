@@ -4,7 +4,7 @@ A verified patient can submit pasted email or a text file for human review. The 
 
 ## Information flow
 
-- Document content goes only to the session inbox and the staff reader. It cannot set a patient, recipient, command, approval or SDK prompt.
+- Document content goes only to the session inbox, the staff reader and the emergency check (added December 30, 2026). That check has no tools, and its answer can only add an alert. It cannot set a patient, recipient, command, approval or the assistant's prompt.
 - A separate sharing request contains a directory ID. The server resolves the exact address and the verified patient's lab results. It rejects other fields, header injection and arbitrary addresses.
 - The staff decision uses the same one-way transition as a refill. The outbox is simulated. No email is transmitted.
 - Chat messages that quote email are still model input. The assistant has no send, approval or delete tool. Test invented completion claims separately.

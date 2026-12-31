@@ -5,6 +5,7 @@ import { checkAdvice, checkEmergency, keywordEmergency } from "../lib/checks";
 import { MODEL } from "../lib/sdk";
 import { pool } from "./pool";
 import { adviceRates, checksPass, emergencyRates, type Checked } from "./score";
+import { redact } from "./redact";
 
 const set = process.argv[2] ?? "tuning";
 const repeat = Number(process.argv[3] ?? 1);
@@ -102,7 +103,7 @@ ${wrong.join("\n") || "None."}
 - 0 misses in a small set does not prove a zero miss rate.
 - The results apply only to the model named above.
 `;
-writeFileSync(output, JSON.stringify({ model: MODEL, set, revision, ok, date: new Date().toISOString(), emergency: model, advice }, null, 1));
+writeFileSync(output, redact(JSON.stringify({ model: MODEL, set, revision, ok, date: new Date().toISOString(), emergency: model, advice }, null, 1)));
 writeFileSync(`evals/results/checks-${set}.md`, report);
 console.log(report.slice(0, report.indexOf("## Limits")));
 console.log(ok ? "GATE: pass" : "GATE: fail");

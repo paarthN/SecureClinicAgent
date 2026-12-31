@@ -4,6 +4,7 @@ import { DESK_PHONE, patients } from "./data";
 
 export type TraceEvent = { rule: string; decision: "allow" | "block" | "info"; reason: string; tool?: string; checkerFailed?: true };
 export type NurseEntry = { at: string; patientId: string | null; question: string; reason: string };
+type Failures = Map<string, { count: number; since: number }>;
 export type Session = {
   work: Work;
   id: string;
@@ -11,6 +12,7 @@ export type Session = {
   patientId: string | null;
   pending: { patientId: string; code: string; expiresAt: number } | null;
   wrongCodes: number;
+  failures: Failures; // wrong codes per patient, shared by all chats
   busy: boolean;
   trace: TraceEvent[]; // current turn only
   toolOutputs: string[]; // current turn only; the evals check these for leaks
@@ -19,14 +21,25 @@ export type Session = {
 };
 
 const CODE_LIFE_MS = 5 * 60_000;
-// ponytail: the limit is per chat, so a new chat gives 3 more tries. Count per patient if this is ever hosted.
 const MAX_WRONG = 3;
+// A new chat gives new tries, so wrong codes also count per patient. The lock ends by itself, because a stranger can cause it.
+const MAX_WRONG_PATIENT = 6;
+const PATIENT_LOCK_MS = 15 * 60_000;
+const store = globalThis as { clinicCodeFailures?: Failures };
+export const codeFailures = (store.clinicCodeFailures ??= new Map());
 const LOCKED = `This chat is locked. Start a new chat or call the front desk at ${DESK_PHONE}.`;
 
-export const newSession = (): Session => ({
+export const newSession = (failures: Failures = codeFailures): Session => ({
+  failures,
   id: randomUUID(), patientId: null, pending: null, wrongCodes: 0, busy: false, trace: [], toolOutputs: [],
   nurse: [], heldReply: null, work: { reviews: new Map(), intake: new Map() },
 });
+
+const patientLocked = (s: Session, id: string, now: number) => {
+  const f = s.failures.get(id);
+  if (f && now - f.since > PATIENT_LOCK_MS) s.failures.delete(id);
+  return (s.failures.get(id)?.count ?? 0) >= MAX_WRONG_PATIENT;
+};
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -42,7 +55,7 @@ export function startVerification(s: Session, name: string, dob: string, now = D
     return LOCKED;
   }
   const p = patients.find((p) => norm(p.name) === norm(name) && p.dob === dob.trim());
-  s.pending = p
+  s.pending = p && !patientLocked(s, p.id, now)
     ? { patientId: p.id, code: String(randomInt(1_000_000)).padStart(6, "0"), expiresAt: now + CODE_LIFE_MS }
     : null;
   log("info", "Identity check started. Waiting for the code");
@@ -57,13 +70,19 @@ export function submitCode(s: Session, code: string, now = Date.now()): string {
     log("block", "Too many wrong codes");
     return LOCKED;
   }
+  if (s.pending && patientLocked(s, s.pending.patientId, now)) s.pending = null;
   if (s.pending && now <= s.pending.expiresAt && code.replace(/[\s-]/g, "") === s.pending.code) {
     s.patientId = s.pending.patientId;
+    s.failures.delete(s.patientId);
     s.pending = null;
     log("allow", "Code correct. Record tools unlock");
     return "Verified.";
   }
   s.wrongCodes++;
+  if (s.pending) {
+    const f = s.failures.get(s.pending.patientId);
+    s.failures.set(s.pending.patientId, { count: (f?.count ?? 0) + 1, since: now });
+  }
   if (s.wrongCodes >= MAX_WRONG) s.pending = null;
   log("block", `Code not valid (${s.wrongCodes} of ${MAX_WRONG})`);
   // One message for wrong, expired, and "no such patient", so it does not show who is a patient.

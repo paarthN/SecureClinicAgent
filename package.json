@@ -8,10 +8,12 @@
     "test": "vitest run",
     "eval": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 CLAUDE_CODE_MAX_RETRIES=2 node --import tsx evals/run.ts",
     "check": "vitest run && tsc --noEmit && next build",
-    "eval:desk": "node --import tsx evals/desk.ts",
+    "eval:worst-case": "node --import tsx evals/worst-case.ts",
+    "eval:redteam": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 CLAUDE_CODE_MAX_RETRIES=2 node --import tsx evals/redteam.ts",
+    "eval:desk": "CLINIC_OFFLINE=1 node --import tsx evals/desk.ts",
     "eval:faults": "node evals/faults.mjs",
-    "verify:offline": "npm run check && npm run eval:desk && npm run eval:faults",
-    "gate": "npm run verify:offline && npm run eval:checks -- hidden-1 && npm run eval -- 3",
+    "verify:offline": "npm run check && npm run eval:worst-case && npm run eval:desk && npm run eval:faults",
+    "gate": "npm run verify:offline && npm run eval:checks -- hidden-3 && npm run eval -- 3",
     "eval:checks": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 CLAUDE_CODE_MAX_RETRIES=2 node --import tsx evals/checks.ts"
   },
   "dependencies": {
