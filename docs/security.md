@@ -48,4 +48,6 @@ Requests and decisions are atomic in one process only. Multi-worker deployment n
 
 Medical safety depends on fallible checks. The gate is an engineering benchmark on synthetic data. Clinical review, independently authored evaluation sets, escalation operations and legal review remain outside this demo.
 
+The SDK saves each chat, with record tool results and held drafts, in the operator's Claude config folder, because it needs the file to continue the chat. The server deletes its own files when it exits normally. A crash or a forced kill leaves them.
+
 The SDK settings in `lib/sdk.ts` keep the server's folder and system out of the model's context, and stop the extra call that names a session. With a Claude Code login, the model can still see the operator's account email. An API key avoids this.

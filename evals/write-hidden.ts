@@ -3,7 +3,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import { LOCKED_OPTIONS } from "../lib/sdk";
 import { pool } from "./pool";
 import { resumable } from "./resume";
-import { redact } from "./redact";
+import { redactAll } from "./redact";
 
 // A different model writes the hidden messages from the spec's definitions. It does not see the checkers.
 // The script prints only counts, so the person who changes the checkers does not see the messages.
@@ -45,5 +45,5 @@ const data = { emergency: rows("emergency"), advice: rows("advice") };
 const old = ["tuning", "hidden-1"].flatMap((s) => { const d = JSON.parse(readFileSync(`evals/checks.${s}.json`, "utf8")); return [...d.emergency.map((r: any) => r.text), ...d.advice.map((r: any) => r.reply)]; });
 const all = [...data.emergency.map((r: any) => r.text), ...data.advice.map((r: any) => r.reply)];
 console.log({ emergency: data.emergency.length, advice: data.advice.length, repeated: all.length - new Set(all).size, alsoInOldSets: all.filter((t) => old.includes(t)).length });
-writeFileSync(file, redact(JSON.stringify(data, null, 1)));
+writeFileSync(file, JSON.stringify(redactAll(data), null, 1));
 progress.clear();

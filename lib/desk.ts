@@ -39,6 +39,11 @@ type Review = {
 type Intake = { source: "file" | "email"; text: string; at: string };
 export type Work = { reviews: Map<string, Review>; intake: Map<string, Intake> };
 
+// A patient can open more than one chat, so look in all of them.
+const reviewsOf = (patientId: string) => Array.from(sessions.values())
+  .filter(s => s.patientId === patientId).flatMap(s => Array.from(s.work.reviews.values()))
+  .sort((a, b) => a.created.localeCompare(b.created));
+
 function snapshot(s: Session, message: string) {
   const patient = patients.find(p => p.id === s.patientId);
   return {
@@ -46,7 +51,7 @@ function snapshot(s: Session, message: string) {
     phone: s.pending ? { code: s.pending.code, to: patients.find(p => p.id === s.pending?.patientId)!.name } : null,
     ...(patient && {
       medicine: patient.prescriptions[0].medicine, directory,
-      reviews: Array.from(s.work.reviews.values()),
+      reviews: reviewsOf(patient.id),
       intake: Array.from(s.work.intake.values()),
     }),
   };
@@ -94,7 +99,7 @@ export async function patientAction(cmd: z.infer<typeof patientCommand>) {
   const proposal: Proposal = cmd.action === "refill"
     ? { kind: "refill", record: JSON.stringify(patient.prescriptions) }
     : { kind: "share", record: JSON.stringify(patient.results), address: directory[cmd.recipient] };
-  if (Array.from(reviews.values()).some(r => !r.outcome && JSON.stringify(r.proposal) === JSON.stringify(proposal)))
+  if (reviewsOf(patient.id).some(r => !r.outcome && JSON.stringify(r.proposal) === JSON.stringify(proposal)))
     return error(409, "An identical request is awaiting review.");
   const review: Review = {
     id: randomUUID(), patient: patient.name, created: new Date().toISOString(), proposal: Object.freeze(proposal),

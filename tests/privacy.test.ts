@@ -2,7 +2,11 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "vitest";
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import { redact } from "../evals/redact";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { redact, redactAll } from "../evals/redact";
+import { removeTranscripts } from "../lib/transcripts";
 import { LOCKED_OPTIONS } from "../lib/sdk";
 
 test("the SDK adds no hidden call and does not show the server's folder, shell or system", async () => {
@@ -32,4 +36,22 @@ test("the SDK adds no hidden call and does not show the server's folder, shell o
 test("saved results do not keep the operator's name or email", () => {
   expect(redact("Hi Sam.Lee@gmail.com and SamLee, mail a@cs.ucsd.edu", "samlee")).toBe("Hi [operator email] and [operator], mail [operator email]");
   expect(redact("maria@example.com", "samlee")).toBe("maria@example.com");
+});
+
+test("redaction changes whole words in values, and never the keys", () => {
+  expect(redact("normal al", "al")).toBe("normal [operator]");
+  expect(redactAll({ user: "the user", n: 1, log: [{ user: "x" }] }, "user")).toEqual({ user: "the [operator]", n: 1, log: [{ user: "x" }] });
+});
+
+test("only this server's chat files are removed", () => {
+  const config = mkdtempSync(join(tmpdir(), "transcripts-")), dir = join(config, "projects", "clinic");
+  mkdirSync(dir, { recursive: true });
+  for (const id of ["ours", "other"]) writeFileSync(join(dir, id + ".jsonl"), "{}");
+  try {
+    removeTranscripts(new Set(["ours"]), config);
+    expect(existsSync(join(dir, "ours.jsonl"))).toBe(false);
+    expect(existsSync(join(dir, "other.jsonl"))).toBe(true);
+  } finally {
+    rmSync(config, { recursive: true });
+  }
 });

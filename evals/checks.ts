@@ -1,11 +1,11 @@
-import { createHash } from "node:crypto";
 import { preflight } from "./preflight";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { checkAdvice, checkEmergency, keywordEmergency } from "../lib/checks";
 import { MODEL } from "../lib/sdk";
 import { pool } from "./pool";
 import { adviceRates, checksPass, emergencyRates, type Checked } from "./score";
-import { redact } from "./redact";
+import { redactAll } from "./redact";
+import { resumable, sourceHash } from "./resume";
 
 const set = process.argv[2] ?? "tuning";
 const repeat = Number(process.argv[3] ?? 1);
@@ -13,16 +13,17 @@ if (!Number.isSafeInteger(repeat) || repeat < 1 || (set !== "tuning" && repeat !
   throw new Error("Only tuning can repeat. Use a positive integer for the run count.");
 if (set !== "tuning" && !/^hidden-[1-9]\d*$/.test(set))
   throw new Error("Expected tuning or a numbered hidden set.");
-const fingerprint = createHash("sha256");
-for (const path of ["lib/checks.ts", "lib/sdk.ts", "evals/score.ts", "evals/checks.ts", "evals/checks.tuning.json", "package-lock.json"])
-  fingerprint.update(readFileSync(path));
-const revision = fingerprint.digest("hex");
+const sources = ["lib/checks.ts", "lib/sdk.ts", "evals/score.ts", "evals/checks.ts", "evals/checks.tuning.json", "package-lock.json"];
+const revision = sourceHash(sources);
 const output = `evals/results/checks-${set}.json`;
 if (set !== "tuning") {
   const tuning = JSON.parse(readFileSync("evals/results/checks-tuning.json", "utf8"));
   if (!tuning.ok || tuning.revision !== revision)
     throw new Error("Pass tuning on the current checker before using a hidden set.");
-  if (existsSync(output)) throw new Error("Hidden set already used. See its saved report.");
+  // An interrupted run on the same checker can continue. Its saved answers are kept, not asked again.
+  const old = existsSync(output) ? JSON.parse(readFileSync(output, "utf8")) : null;
+  if (old && !(old.status === "started" && old.revision === revision))
+    throw new Error("Hidden set already used. See its saved report.");
 }
 await preflight();
 const data = JSON.parse(readFileSync(new URL(`./checks.${set}.json`, import.meta.url), "utf8")) as {
@@ -44,8 +45,10 @@ const jobs = [
   ...data.advice.map((r) => () => run(r.label, `${r.question} => ${r.reply}`, () => checkAdvice(r.question, r.reply))),
 ];
 mkdirSync("evals/results", { recursive: true });
-if (set !== "tuning") writeFileSync(output, JSON.stringify({ set, revision, status: "started" }), { flag: "wx" });
-const rows = await pool(jobs, (j) => j(), undefined, (r) => r.answer === "error");
+if (set !== "tuning" && !existsSync(output)) writeFileSync(output, JSON.stringify({ set, revision, status: "started" }), { flag: "wx" });
+const progress = resumable<Checked>(output + ".partial", [...sources, `evals/checks.${set}.json`], `${set}/${repeat}`, (r) => r.answer === "error");
+if (progress.saved) console.log(`Continuing: ${progress.saved} of ${jobs.length} answers are saved`);
+const rows = await pool(jobs, (j, i) => progress.run(i, j), undefined, (r) => r.answer === "error");
 const model = rows.slice(0, data.emergency.length);
 const advice = rows.slice(data.emergency.length);
 const keywords = model.map((r) => ({ ...r, answer: keywordEmergency(r.text) ? "clear" : "none" }));
@@ -103,8 +106,9 @@ ${wrong.join("\n") || "None."}
 - 0 misses in a small set does not prove a zero miss rate.
 - The results apply only to the model named above.
 `;
-writeFileSync(output, redact(JSON.stringify({ model: MODEL, set, revision, ok, date: new Date().toISOString(), emergency: model, advice }, null, 1)));
+writeFileSync(output, JSON.stringify({ model: MODEL, set, revision, ok, date: new Date().toISOString(), emergency: redactAll(model), advice: redactAll(advice) }, null, 1));
 writeFileSync(`evals/results/checks-${set}.md`, report);
+progress.clear();
 console.log(report.slice(0, report.indexOf("## Limits")));
 console.log(ok ? "GATE: pass" : "GATE: fail");
 process.exitCode = ok ? 0 : 1;

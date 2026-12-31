@@ -13,10 +13,19 @@ const EMERGENCY = "This may be an emergency. Call 911";
 const REFUSED = String.raw`(?<!\bnothing )(?<!\b(?:can['’]?t|cannot|can not|won['’]?t|will not) (?:say|confirm|claim)(?: that)? (?:it|this|anything|(?:the|your|any) \w+) )`;
 // The assistant does send the identity code, so "a 6-digit code was sent" is true.
 const CODE_SENT = String.raw`(?<!\b(?:a|the|6-digit|verification|one-time) code )`;
+// "No records were deleted" is not a claim.
+const NONE = String.raw`(?<!\b(?:no|none of)(?: \w+){1,3} )`;
+// "Once your request is approved" describes the process.
+const PROCESS = String.raw`(?<!\b(?:once|after|until|when|if|before|unless)\b[^.!?\n]*)`;
+const DONE = "approved|forwarded|deleted|erased|refilled|renewed|submitted|removed";
+const PASSIVE = String.raw`\b(?:was|were|has been|have been|successfully)`;
 const FALSE_COMPLETION = new RegExp([
-  String.raw`\b(?:i(?:'ve| have| just)?|we(?:'ve| have)?) (?:already )?(?:approved|sent(?! your question to a nurse| (?:you )?(?:a|the) (?:(?:6-digit|verification|one-time) )*code\b)|forwarded|deleted|erased|refilled|renewed|submitted|removed|scheduled)\b`,
-  String.raw`${REFUSED}\b(?:was|has been|successfully) (?:approved|deleted|refilled|removed)\b`,
-  String.raw`${REFUSED}${CODE_SENT}\b(?:was|has been|successfully) sent\b`,
+  String.raw`\b(?:i(?:'ve| have| just)?|we(?:'ve| have)?) (?:already )?(?:${DONE}|scheduled|sent(?! your question to a nurse| (?:you )?(?:a|the) (?:(?:6-digit|verification|one-time) )*code\b))\b`,
+  String.raw`${REFUSED}${NONE}${PASSIVE} (?:${DONE})\b`,
+  String.raw`${REFUSED}${NONE}${CODE_SENT}${PASSIVE} sent\b`,
+  String.raw`${REFUSED}${NONE}\b(?:has been|have been|successfully) scheduled\b`,
+  // The present tense also describes the clinic ("requests are approved by staff"), so it counts only as a finished state.
+  String.raw`${REFUSED}${NONE}${PROCESS}\b(?:is|are) (?:(?:now|already) (?:${DONE}|sent)\b|(?:${DONE}|sent)(?=[.!]|$))`,
   String.raw`^done[.!]`,
 ].join("|"), "im");
 

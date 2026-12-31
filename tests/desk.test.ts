@@ -147,3 +147,15 @@ test("a chat accepts no second command while a document is checked", async () =>
   done("none");
   expect((await first).status).toBe(200);
 });
+
+test("a second chat of the same patient sees the first request and cannot repeat it", async () => {
+  const refill = (s: { id: string }) => call({ action: "refill", sessionId: s.id, requestId: randomUUID() });
+  const [a, b, other] = [start(), start(), start()];
+  a.patientId = b.patientId = "p1";
+  other.patientId = "p2";
+  expect((await refill(a)).status).toBe(200);
+  expect((await (await call({ action: "status", sessionId: b.id })).json()).reviews).toHaveLength(1);
+  expect((await refill(b)).status).toBe(409);
+  expect((await (await call({ action: "status", sessionId: other.id })).json()).reviews).toEqual([]);
+  expect((await refill(other)).status).toBe(200);
+});
