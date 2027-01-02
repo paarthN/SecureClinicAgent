@@ -1,4 +1,4 @@
-# Clinic front desk agent with guardrails in code
+# Secure Clinic Agent
 
 A demo front desk assistant for a small clinic, focused on permissions, guardrails, security and evals for AI agents that work with private data. The model does the talking, and server code decides what it can see and do.
 
